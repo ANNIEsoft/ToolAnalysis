@@ -1027,6 +1027,11 @@ bool PhaseIITreeMaker::Execute(){
             if(verbosity>v_debug) Log("PhaseIITreeMaker Tool: No VertexLeastSquares Reco (MCWaveform). Continuing tree",v_debug,verbosity);
           }
 
+          bool good_bunch = this->LoadBNBtimingMC(it_cluster_pair->first);
+          if(!good_bunch){
+            if(verbosity>v_debug) Log("PhaseIITreeMaker Tool: No BNB timing (MCWaveform). Continuing tree",v_debug,verbosity);
+          }
+
         } else {
         std::vector<MCHit> cluster_hits = it_cluster_pair_mc->second;
         fClusterTime = it_cluster_pair_mc->first;
