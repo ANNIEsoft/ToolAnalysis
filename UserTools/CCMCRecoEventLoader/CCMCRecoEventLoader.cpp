@@ -17,6 +17,7 @@ bool CCMCRecoEventLoader::Initialise(std::string configfile, DataModel &data){
   fGetNRings = 1;
   fParticleID = 13;
   fFollowerCheck = 0;
+  fFollowerSelection = "CC";
   xshift = 0.;
   yshift = 14.46469;
   zshift = -168.1;
@@ -27,6 +28,14 @@ bool CCMCRecoEventLoader::Initialise(std::string configfile, DataModel &data){
   m_variables.Get("GetNRings",fGetNRings);
   m_variables.Get("ParticleID", fParticleID);
   m_variables.Get("FollowerCheck", fFollowerCheck);
+  // Which MCParticles FindFollowersFromMC keeps (only used if FollowerCheck is set):
+  //   CC       (default) non-primary e+-, mu+- and gammas from pi0 decays
+  //   AllGamma every gamma, primaries included (NCQE: de-excitation gammas have parent PDG 0)
+  m_variables.Get("FollowerSelection", fFollowerSelection);
+  if (fFollowerSelection != "CC" && fFollowerSelection != "AllGamma") {
+    Log("CCMCRecoEventLoader: unknown FollowerSelection \"" + fFollowerSelection + "\" (use CC or AllGamma)", v_error, verbosity);
+    return false;
+  }
   m_variables.Get("xshift", xshift);
   m_variables.Get("yshift", yshift);
   m_variables.Get("zshift", zshift);
@@ -382,8 +391,7 @@ void CCMCRecoEventLoader::FindFollowersFromMC(){
     for(unsigned int particlei=0; particlei<fMCParticles->size(); particlei++){
       MCParticle aparticle = fMCParticles->at(particlei);
       //if(v_debug<verbosity) aparticle.Print();       // print if we're being *really* verbose
-      if(aparticle.GetParentPdg()==0) continue;     //not primary particle
-      if(TMath::Abs(aparticle.GetPdgCode()) == 11 || TMath::Abs(aparticle.GetPdgCode()) == 13 || (aparticle.GetPdgCode() == 22 && aparticle.GetParentPdg() == 111)){
+      if(this->IsFollower(aparticle.GetPdgCode(), aparticle.GetParentPdg())){
         followerE.push_back(aparticle.GetStartEnergy());
         followerPDG.push_back(aparticle.GetPdgCode());
         followerParentPDG.push_back(aparticle.GetParentPdg());
@@ -407,3 +415,9 @@ void CCMCRecoEventLoader::FindFollowersFromMC(){
  
 }
 
+bool CCMCRecoEventLoader::IsFollower(int pdg, int parentpdg) const {
+  if (fFollowerSelection == "AllGamma") return (pdg == 22);
+  // CC selection: skip primaries; keep e+-, mu+-, and gammas whose parent is a pi0
+  if (parentpdg == 0) return false;
+  return (TMath::Abs(pdg) == 11 || TMath::Abs(pdg) == 13 || (pdg == 22 && parentpdg == 111));
+}
