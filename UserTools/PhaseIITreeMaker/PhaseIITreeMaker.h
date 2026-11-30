@@ -388,6 +388,9 @@ class PhaseIITreeMaker: public Tool {
   int fTrueDIS;
   int fTrueCOH;
   int fTrueMEC;
+  int fTrueTargetNucleonPDG;
+  double fTrueTargetNucleonEnergy;
+  int fTrueRemnantNucleusPDG;
 
   //Nuisance specific info
   double fTrueQ2QE;
