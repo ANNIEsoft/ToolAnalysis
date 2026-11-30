@@ -3,6 +3,8 @@
 
 #include <string>
 #include <iostream>
+#include <sstream>
+#include <algorithm>
 
 #include "Tool.h"
 // ROOT includes
@@ -340,6 +342,9 @@ class PhaseIITreeMaker: public Tool {
   std::vector<double> fnucleoninexsec;
   std::vector<double> fnucleonqexsec;
   std::vector<double> fnucleontotxsec;
+  // optional extra xsec weight branches (config key ExtraXSecWeights): calculator name -> weights
+  std::vector<std::string> fExtraXSecWeightNames;
+  std::map<std::string, std::vector<double>> fExtraXSecWeights;
 
   //Interaction information for event
   double fTrueNeutrinoEnergy;

@@ -31,6 +31,14 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
   m_variables.Get("MRDReco_fill", MRDReco_fill);
   m_variables.Get("TankReco_fill", TankReco_fill);
   m_variables.Get("Reweight_fill", Reweight_fill);
+  std::string extra_xsec_weights = "";
+  m_variables.Get("ExtraXSecWeights", extra_xsec_weights);
+  std::stringstream extra_in(extra_xsec_weights);
+  std::string extra_name;
+  while (std::getline(extra_in, extra_name, ',')) {
+    extra_name.erase(std::remove(extra_name.begin(), extra_name.end(), ' '), extra_name.end());
+    if (!extra_name.empty()) fExtraXSecWeightNames.push_back(extra_name);
+  }
   m_variables.Get("RecoDebug_fill", RecoDebug_fill);
   m_variables.Get("SimpleReco_fill", SimpleReco_fill);
   m_variables.Get("RingCounting_fill", RingCounting_fill);
@@ -641,6 +649,16 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
       fPhaseIITrigTree->Branch("weight_nucleoninexsec_FluxUnisim",&fnucleoninexsec);
       fPhaseIITrigTree->Branch("weight_nucleonqexsec_FluxUnisim",&fnucleonqexsec);
       fPhaseIITrigTree->Branch("weight_nucleontotxsec_FluxUnisim",&fnucleontotxsec);
+      // Optional extra xsec weight branches, one per calculator listed in ExtraXSecWeights.
+      // fExtraXSecWeights is a std::map: its elements never move, so the addresses given to ROOT stay valid.
+      for (const auto& name : fExtraXSecWeightNames) {
+        std::string branchname = "weight_" + name + "_UBGenie";
+        if (fPhaseIITrigTree->GetBranch(branchname.c_str())) {
+          Log("PhaseIITreeMaker: " + branchname + " is already written; ignoring it in ExtraXSecWeights", v_warning, verbosity);
+          continue;
+        }
+        fPhaseIITrigTree->Branch(branchname.c_str(), &fExtraXSecWeights[name]);
+      }
     } 
 
     //MuonFitter reco track length, vtx, energy; juju
@@ -1548,6 +1566,7 @@ void PhaseIITreeMaker::ResetVariables() {
     fnucleoninexsec.clear();
     fnucleonqexsec.clear();
     fnucleontotxsec.clear();
+    for (auto& extra : fExtraXSecWeights) extra.second.clear();
   }
 
   if (RecoDebug_fill){ 
@@ -2947,6 +2966,8 @@ void PhaseIITreeMaker::FillWeightInfo() {
     fnucleoninexsec = fflux_weights["nucleoninexsec_FluxUnisim"];
     fnucleonqexsec = fflux_weights["nucleonqexsec_FluxUnisim"];
     fnucleontotxsec = fflux_weights["nucleontotxsec_FluxUnisim"];
+    // extra calculators requested with ExtraXSecWeights (empty vector if the calculator was not run)
+    for (const auto& name : fExtraXSecWeightNames) fExtraXSecWeights[name] = fxsec_weights[name];
   }
 }
 
