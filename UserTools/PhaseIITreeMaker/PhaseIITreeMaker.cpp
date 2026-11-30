@@ -16,6 +16,7 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
   hasNuis = false;
   hasBNBtimingMC = false;
   MCWaveform = false;
+  VertexLeastSq = false;
   ApplyDeadMask = false;
 
   m_variables.Get("verbose", verbosity);
@@ -24,6 +25,7 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
   m_variables.Get("ApplyDeadMask",ApplyDeadMask);
   m_variables.Get("IntGen",intGen);
   m_variables.Get("HasBNBtimingMC",hasBNBtimingMC);
+  m_variables.Get("VertexLeastSquares",VertexLeastSq);   // write the VertexLeastSquares tool output (cluster tree)
   m_variables.Get("TankHitInfo_fill", TankHitInfo_fill);
   m_variables.Get("MRDHitInfo_fill", MRDHitInfo_fill);
   m_variables.Get("fillCleanEventsOnly", fillCleanEventsOnly);
@@ -197,6 +199,18 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
     // MC BNB spill structure timing - AssignBunchTimingMC tool
     if(hasBNBtimingMC){
       fPhaseIITankClusterTree->Branch("bunchTimes",&fbunchTimes,"bunchTimes/D");
+    }
+    // Neutron Vertexer - VertexLeastSquares tool
+    if(VertexLeastSq) {
+      fPhaseIITankClusterTree->Branch("recoLeastSqVtxX",&frecoLeastSqVtxX,"recoLeastSqVtxX/D");
+      fPhaseIITankClusterTree->Branch("recoLeastSqVtxY",&frecoLeastSqVtxY,"recoLeastSqVtxY/D");
+      fPhaseIITankClusterTree->Branch("recoLeastSqVtxZ",&frecoLeastSqVtxZ,"recoLeastSqVtxZ/D");
+      if (MCTruth_fill){
+        fPhaseIITankClusterTree->Branch("recoLeastSqErX",&frecoLeastSqErX,"recoLeastSqErX/D");
+        fPhaseIITankClusterTree->Branch("recoLeastSqErY",&frecoLeastSqErY,"recoLeastSqErY/D");
+        fPhaseIITankClusterTree->Branch("recoLeastSqErZ",&frecoLeastSqErZ,"recoLeastSqErZ/D");
+        fPhaseIITankClusterTree->Branch("recoLeastSqTotalEr",&frecoLeastSqTotalEr,"recoLeastSqTotalEr/D");
+      }
     }
   } 
 
@@ -988,6 +1002,12 @@ bool PhaseIITreeMaker::Execute(){
         if(!good_class){
           if(verbosity>3) Log("PhaseIITreeMaker Tool: No cluster classifiers.  Continuing tree",v_debug,verbosity);
         }
+
+        bool good_reco = this->LoadVertexLeastSquares(it_cluster_pair->first);
+        if(!good_reco){
+          if(verbosity>v_debug) Log("PhaseIITreeMaker Tool: VertexLeastSquares Reco (Data). Continuing tree",v_debug,verbosity);
+        }
+
       } else {
         if (MCWaveform){
           std::vector<Hit> cluster_hits = it_cluster_pair->second;
@@ -1001,6 +1021,12 @@ bool PhaseIITreeMaker::Execute(){
           if(!good_class){
             if(verbosity>3) Log("PhaseIITreeMaker Tool: No cluster classifiers.  Continuing tree",v_debug,verbosity);
           }
+
+          bool good_reco = this->LoadVertexLeastSquares(it_cluster_pair->first);
+          if(!good_reco){
+            if(verbosity>v_debug) Log("PhaseIITreeMaker Tool: No VertexLeastSquares Reco (MCWaveform). Continuing tree",v_debug,verbosity);
+          }
+
         } else {
         std::vector<MCHit> cluster_hits = it_cluster_pair_mc->second;
         fClusterTime = it_cluster_pair_mc->first;
@@ -1016,6 +1042,10 @@ bool PhaseIITreeMaker::Execute(){
         bool good_bunch = this->LoadBNBtimingMC(it_cluster_pair_mc->first);
         if(!good_bunch){
           if(verbosity>v_debug) Log("PhaseIITreeMaker Tool: No BNB timing (MC). Continuing tree",v_debug,verbosity);
+        }
+        bool good_reco = this->LoadVertexLeastSquares(it_cluster_pair_mc->first);
+        if(!good_reco){
+          if(verbosity>v_debug) Log("PhaseIITreeMaker Tool: No VertexLeastSquares Reco (MC). Continuing tree",v_debug,verbosity);
         }
         }
       }
@@ -1400,6 +1430,18 @@ void PhaseIITreeMaker::ResetVariables() {
 
   if(hasBNBtimingMC){
       fbunchTimes = -9999;
+  }
+
+  if(VertexLeastSq){
+      frecoLeastSqVtxX = -9999;
+      frecoLeastSqVtxY = -9999;
+      frecoLeastSqVtxZ = -9999;
+      if(MCTruth_fill){ 
+        frecoLeastSqErX = -9999;
+        frecoLeastSqErY = -9999;
+        frecoLeastSqErZ = -9999;
+        frecoLeastSqTotalEr = -9999;
+      }
   }
 
   if(TankClusterProcessing){
@@ -1818,6 +1860,59 @@ bool PhaseIITreeMaker::LoadTankClusterClassifiers(double cluster_time){
     fClusterChargeBalance = ClusterChargeBalances.at(cluster_time);
   }
   return good_classifiers;
+}
+
+bool PhaseIITreeMaker::LoadVertexLeastSquares(double cluster_time){
+  Log("PhaseITreeMaker tool: Getting reconstructed vertex position for cluster (VertexLeastSquares tool)", v_debug, verbosity);
+  bool goodVertexMap = m_data->Stores.at("ANNIEEvent")->Get("VertexLeastSquaresMap", fVertexMap);
+  if (!goodVertexMap) {
+    logmessage = "PhaseIITreeMaker: no VertexLeastSquaresMap in the ANNIEEvent!";
+    Log(logmessage, v_debug, verbosity);
+  } else { 
+    Log("PhaseITreeMaker tool: Setting VertexLeastSquares reco variables", v_debug, verbosity);
+    double tc_x = 0.0;       // [m]
+    double tc_y = -0.1446;
+    double tc_z = 1.681;
+    Position vertex = fVertexMap->at(cluster_time);
+    frecoLeastSqVtxX = (vertex.X() - tc_x);    // shift to align with tank center
+    frecoLeastSqVtxY = (vertex.Y() - tc_y);    // [m]
+    frecoLeastSqVtxZ = (vertex.Z() - tc_z);
+    Log("PhaseIITreeMaker tool: Vertex LS reco: X = " + std::to_string(frecoLeastSqVtxX) + 
+    ", Y = " + std::to_string(frecoLeastSqVtxY) + 
+    ", Z = " + std::to_string(frecoLeastSqVtxZ), v_debug, verbosity);
+    if(MCTruth_fill && (hasGenie || hasNuis)){    // errors based on neut int vtx
+      // GENIE / NUISSANCE info is loaded in AFTER the cluster information... for now load it first so we have access
+      std::string storeName = hasGenie ? "GenieInfo" : "NuisanceInfo";
+      Log("PhaseITreeMaker tool: (Vertex LS) grabbing " + storeName + " vtx info...", v_debug, verbosity);
+      double tmpVtxX = -9999;
+      double tmpVtxY = -9999;
+      double tmpVtxZ = -9999;
+      bool got_tmp_vtxX = m_data->Stores[storeName]->Get("NuIntxVtx_X", tmpVtxX);
+      bool got_tmp_vtxY = m_data->Stores[storeName]->Get("NuIntxVtx_Y", tmpVtxY);
+      bool got_tmp_vtxZ = m_data->Stores[storeName]->Get("NuIntxVtx_Z", tmpVtxZ);
+      if (got_tmp_vtxX && got_tmp_vtxY && got_tmp_vtxZ) {
+        Log("PhaseIITreeMaker tool: (Vertex LS) " + storeName + " NuIntxVtx: "
+            "VtxX = " + std::to_string((tmpVtxX/100 - tc_x)) +
+            ", VtxY = " + std::to_string(tmpVtxY/100 - tc_y) +
+            ", VtxZ = " + std::to_string(tmpVtxZ/100 - tc_z),
+            v_debug, verbosity);
+        frecoLeastSqErX = std::abs((tmpVtxX/100 - tc_x) - frecoLeastSqVtxX);
+        frecoLeastSqErY = std::abs((tmpVtxY/100 - tc_y) - frecoLeastSqVtxY);
+        frecoLeastSqErZ = std::abs((tmpVtxZ/100 - tc_z) - frecoLeastSqVtxZ);
+        frecoLeastSqTotalEr = std::sqrt(std::pow(frecoLeastSqErX, 2) +
+                                        std::pow(frecoLeastSqErY, 2) +
+                                        std::pow(frecoLeastSqErZ, 2));
+        Log("PhaseIITreeMaker tool: Vertex LS errors calculated: dX = " + std::to_string(frecoLeastSqErX) + 
+        ", dY = " + std::to_string(frecoLeastSqErY) + 
+        ", dZ = " + std::to_string(frecoLeastSqErZ) + ", dr = " + std::to_string(frecoLeastSqTotalEr), v_debug, verbosity);
+      } else {
+        Log("PhaseITreeMaker tool: (Vertex LS) " + storeName +
+            " vtx info NOT FOUND! NO ERRORS ASSIGNED", v_debug, verbosity);
+      }
+    }
+
+  }
+  return goodVertexMap;
 }
 
 bool PhaseIITreeMaker::LoadBNBtimingMC(double cluster_time){

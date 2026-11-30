@@ -82,6 +82,7 @@ class PhaseIITreeMaker: public Tool {
   void LoadTankClusterHitsMC(std::vector<MCHit> cluster_hits,std::vector<unsigned long> cluster_detkeys);
   bool LoadTankClusterClassifiers(double cluster_time);
   bool LoadBNBtimingMC(double cluster_time);
+  bool LoadVertexLeastSquares(double cluster_time);
   void LoadAllTankHits(bool IsData, bool MCWaveform);
   void LoadSiPMHits();
   void LoadLAPPDData();
@@ -100,6 +101,7 @@ class PhaseIITreeMaker: public Tool {
   bool hasGenie;
   bool hasNuis;
   bool hasBNBtimingMC;
+  bool VertexLeastSq;
 
   std::map<int,std::string>* AuxChannelNumToTypeMap;
   std::map<int,double> ChannelKeyToSPEMap;
@@ -227,6 +229,12 @@ class PhaseIITreeMaker: public Tool {
   // ************** MC BNB Spill Structure ************* //
   std::map<double,double> bunchTimes;
   double fbunchTimes;
+
+  // ****************** VertexLeastSquares Reco ****************** //
+  std::map<double, Position> *fVertexMap = nullptr; // the vertices
+  double frecoLeastSqVtxX, frecoLeastSqVtxY, frecoLeastSqVtxZ;
+  double frecoLeastSqErX, frecoLeastSqErY, frecoLeastSqErZ;
+  double frecoLeastSqTotalEr;
 
   // ************ Muon reconstruction level information ******** //
   std::string MRDTriggertype;
