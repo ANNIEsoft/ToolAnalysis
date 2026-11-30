@@ -1,0 +1,82 @@
+# Reweightable GENIE cross-section uncertainties for the ANNIE NCQE analysis
+# Drafted 12 Oct 2026 for doran@fnal.gov, from:
+#   - ToolAnalysis Application, configfiles/CC_MC_RECO_ntuple/LoadReweightGenieEventConfig (44/44 multisim, uB sigmas)
+#   - the NCQE production config of 28 June 2024 (42/44 multisim, all sigmas 1), whose input/CV lines are kept unchanged
+# Tool semantics (UserTools/LoadReweightGenieEvent/LoadReweightGenieEvent.cpp, Application @5140475):
+#   multisim : dial = parameter_sigma * N(0,1) per universe (+ tuned CV offset if the knob has one)
+#   pm1sigma : dial = +1 (universe 0), -1 (universe 1) (+ tuned CV offset); parameter_sigma is IGNORED
+#   minmax   : dial = parameter_max (universe 0), parameter_min (universe 1); tuned CV offset NOT added, so the
+#              limits are absolute dial values
+#   A name in weight_functions_xsec without a definition line silently re-uses the previous calculator's settings,
+#   and an invalid knob name is silently dropped (shifting parameter_sigma): keep the two lists in step, no spaces.
+# Output branches: PhaseIITreeMaker writes each calculator as weight_<calculator>_UBGenie. The NC single-dial
+#   variations are named after their dial and written through PhaseIITreeMaker's ExtraXSecWeights list. In the
+#   NCQE MC production (tag ncqe-mc-production-2026-10) the same calculators (same dials, modes and seeds) were run
+#   under existing CC calculator names, shown in the last column; the weights are the same, only the names differ.
+#
+#   branch                            dial           variation                     production branch
+#   weight_NormNCMEC_UBGenie          NormNCMEC      minmax [-2, +2]  (x2 / x0)    weight_XSecShape_CCMEC_UBGenie
+#   weight_MaNCEL_UBGenie             MaNCEL         pm1sigma                      weight_DecayAngMEC_UBGenie
+#   weight_EtaNCEL_UBGenie            EtaNCEL        pm1sigma                      weight_Theta_Delta2Npi_UBGenie
+#   weight_MaCCQE_UBGenie             MaCCQE         minmax CV +- 3.467735 (uB)    weight_NormCCCOH_UBGenie
+#   weight_CoulombCCQE_UBGenie        CoulombCCQE    minmax [-1.5, +1.5]           weight_ThetaDelta2NRad_UBGenie
+#   weight_RPA_CCQE_UBGenie           RPA_CCQE       minmax [-0.249, 0.551]        (same name)
+#   weight_AxFFCCQEshape_UBGenie      AxFFCCQEshape  minmax [0, 1]                 (same name)
+#   weight_VecFFCCQEshape_UBGenie     VecFFCCQEshape minmax [0, 1]                 (same name)
+#   weight_All0_UBGenie               44 knobs       multisim, 100 universes       (same name)
+
+verbosity 0
+FluxVersion 1  # use 0 to load genie files based on bnb_annie_0000.root etc files
+               # use 1 to load files based on beammc_annie_0000.root etc files
+FileDir .                     ## Use with grid
+FilePattern LoadWCSimTool      ## use this pattern to load corresponding genie info with the LoadWCSimTool
+                               ## N.B: FileDir must still be specified for now!
+ManualFileMatching 0           ## to manually match GENIE event to corresponding WCSim event
+FileEvents 1000                ## number of events in the WCSim file (1000 for James files)
+
+EventOffset 0
+
+########################### REWEIGHT ###################################
+genie_module_label generator
+
+# Tuned CV: unchanged, so weight_TunedCentralValue_UBGenie is identical to the existing NCQE samples
+genie_central_values MaCCQE:4.9778|RPA_CCQE:0.151|NormCCMEC:1.31189|XSecShape_CCMEC:1.0
+
+weight_functions_xsec All0,NormNCMEC,MaNCEL,EtaNCEL,MaCCQE,CoulombCCQE,RPA_CCQE,AxFFCCQEshape,VecFFCCQEshape,RootinoFix,TunedCentralValue
+
+  # ---------------- UNISIMS (QE dials, CC and NC, plus NC MEC) ----------------
+
+# NC MEC (2p2h) normalisation, +-100%: one NormNCMEC dial unit = 50% (dial 0 -> x1, dial 2 -> x2 observed)
+NormNCMEC type:UBGenie|random_seed:4|parameter_list:["NormNCMEC"]|parameter_sigma:[2.0]|parameter_min:[-2.0]|parameter_max:[2.0]|mode:minmax|number_of_multisims:2
+
+# NCEL axial mass, +-1 sigma
+MaNCEL type:UBGenie|random_seed:7|parameter_list:["MaNCEL"]|parameter_sigma:[1]|mode:pm1sigma|number_of_multisims:2
+
+# NCEL strange axial form factor (eta), +-1 sigma
+EtaNCEL type:UBGenie|random_seed:53|parameter_list:["EtaNCEL"]|parameter_sigma:[1]|mode:pm1sigma|number_of_multisims:2
+
+# CCQE axial mass, +-1 sigma of the uB tune (sigma 3.467735 dial units around the tuned CV 4.9778); minmax because
+# pm1sigma would ignore parameter_sigma and give only +-1 dial unit
+MaCCQE type:UBGenie|random_seed:56|parameter_list:["MaCCQE"]|parameter_sigma:[3.467735]|parameter_min:[1.510065]|parameter_max:[8.445535]|mode:minmax|number_of_multisims:2
+
+# CCQE Coulomb correction, +-1 sigma (uB sigma 1.5 dial units; no tuned CV offset)
+CoulombCCQE type:UBGenie|random_seed:54|parameter_list:["CoulombCCQE"]|parameter_sigma:[1.5]|parameter_min:[-1.5]|parameter_max:[1.5]|mode:minmax|number_of_multisims:2
+
+# CCQE RPA strength (uB, unchanged): tuned CV 0.151 +- 0.4
+RPA_CCQE type:UBGenie|random_seed:2|parameter_list:["RPA_CCQE"]|parameter_sigma:[0.4]|parameter_min:[-0.249]|parameter_max:[0.551]|mode:minmax|number_of_multisims:2
+
+# CCQE axial / vector form-factor shape (uB, unchanged)
+AxFFCCQEshape type:UBGenie|random_seed:5|parameter_list:["AxFFCCQEshape"]|parameter_sigma:[1]|parameter_min:[0.0]|parameter_max:[1.0]|mode:minmax|number_of_multisims:2
+VecFFCCQEshape type:UBGenie|random_seed:6|parameter_list:["VecFFCCQEshape"]|parameter_sigma:[1]|parameter_min:[0.0]|parameter_max:[1.0]|mode:minmax|number_of_multisims:2
+
+  # ---------------- CENTRAL VALUE (unchanged) ----------------
+
+TunedCentralValue type:UBGenie|random_seed:99|parameter_list:["MaCCQE","RPA_CCQE","NormCCMEC","XSecShape_CCMEC"]|parameter_sigma:[1,1,1,1]|mode:central_value|number_of_multisims:1
+
+RootinoFix type:UBGenie|random_seed:101|parameter_list:["RESRootino"]|parameter_sigma:[1]|mode:multisim|number_of_multisims:1
+
+  # ---------------- MULTISIM: all 44 knobs, uB sigmas (ToolAnalysis Application CC config, All0 verbatim) ----------------
+  # MaCCQE 3.467735, CoulombCCQE 1.5, NormNCMEC 2.0 (+-100%), all others 1. 100 universes; All1-All5 are not
+  # requested (their weight_All1-5_UBGenie branches stay empty).
+
+All0 type:UBGenie|random_seed:100|parameter_list:["MaCCQE","CoulombCCQE","MaNCEL","EtaNCEL","NormCCMEC","NormNCMEC","FracPN_CCMEC","FracDelta_CCMEC","MaCCRES","MvCCRES","MaNCRES","MvNCRES","NonRESBGvpCC1pi","NonRESBGvpCC2pi","NonRESBGvpNC1pi","NonRESBGvpNC2pi","NonRESBGvnCC1pi","NonRESBGvnCC2pi","NonRESBGvnNC1pi","NonRESBGvnNC2pi","NonRESBGvbarpCC1pi","NonRESBGvbarpCC2pi","NonRESBGvbarpNC1pi","NonRESBGvbarpNC2pi","NonRESBGvbarnCC1pi","NonRESBGvbarnCC2pi","NonRESBGvbarnNC1pi","NonRESBGvbarnNC2pi","AhtBY","BhtBY","CV1uBY","CV2uBY","AGKYxF1pi","AGKYpT1pi","MFP_pi","MFP_N","FrCEx_pi","FrInel_pi","FrAbs_pi","FrCEx_N","FrInel_N","FrAbs_N","RDecBR1gamma","RDecBR1eta"]|parameter_sigma:[3.467735,1.5,1,1,1.0,2.0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]|mode:multisim|number_of_multisims:100
