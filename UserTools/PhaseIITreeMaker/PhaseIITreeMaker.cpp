@@ -519,7 +519,7 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
       fPhaseIITrigTree->Branch("trueFSPZ",&fTrueFSPZ);
       fPhaseIITrigTree->Branch("trueFollowerE",&fTrueFollowerE);
       fPhaseIITrigTree->Branch("trueFollowerStartT",&fTrueFollowerStartT);
-      fPhaseIITrigTree->Branch("trueFollowerStopT",&fTrueFollowerStartT);
+      fPhaseIITrigTree->Branch("trueFollowerStopT",&fTrueFollowerStopT);
       fPhaseIITrigTree->Branch("trueFollowerX",&fTrueFollowerX);
       fPhaseIITrigTree->Branch("trueFollowerY",&fTrueFollowerY);
       fPhaseIITrigTree->Branch("trueFollowerZ",&fTrueFollowerZ);
