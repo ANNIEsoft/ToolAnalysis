@@ -15,8 +15,9 @@ The data and MC toolchains use the same cluster threshold: `ClusterFinder` `MinH
 file header (`FilePattern LoadWCSimTool`) and looks for it in `FileDir` (`.`), so put the GENIE file in the run
 directory.
 
-`ReweightFlux` needs 21 flux histogram files in `UserTools/ReweightFlux/beamData/`. They are not in git; copy them
-into a fresh clone.
+`ReweightFlux` reads 20 flux histogram files from `UserTools/ReweightFlux/beamData/`. They are not in git; copy the
+`beamData/` directory into a fresh clone (the production copy has a 21st file,
+`BNBExternalData_uBooNE_KPlus_withoutSciBooNE.root`, which this configuration does not use).
 
 ```
 ./Analyse configfiles/NCQE_XS_MC/ToolChainConfig

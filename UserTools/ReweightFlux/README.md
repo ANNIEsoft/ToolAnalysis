@@ -19,4 +19,4 @@ horncurrent type:FluxUnisim|CentralValue_hist_file:"beamData/UnisimHists/july24_
 
 ## Input files
 
-Histogram paths are relative to `$FW_SEARCH_PATH` (`UserTools/ReweightFlux`, set in `Setup.sh`). The 21 files in `beamData/` are not in git; copy them into a fresh clone. A missing file stops the run with `<Calc>: cannot open flux input file <path>`.
+Histogram paths are relative to `$FW_SEARCH_PATH` (`UserTools/ReweightFlux`, set in `Setup.sh`). The `beamData/` files (20 in `configfiles/NCQE_XS_MC/ReweightFluxConfig`) are not in git; copy them into a fresh clone. A missing file stops the run with `<Calc>: cannot open flux input file <path>`.
