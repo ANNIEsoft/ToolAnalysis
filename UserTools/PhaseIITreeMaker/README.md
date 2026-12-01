@@ -66,7 +66,8 @@ Reweight_fill (1 or 0)
 Input will determine if reweights from flux and xsec will be saved to tree.
 Will output to tree if 1.
 Writes one weight_* vector per calculator (empty if the calculator did not run),
-and the same weights again in the maps XSecWeights and FluxWeights.
+and the same weights again in the maps XSecWeights and FluxWeights (duplicates;
+analysis code reads the weight_* branches).
 
 ExtraXSecWeights name1,name2,...
 Also write these LoadReweightGenieEvent calculators as weight_<name>_UBGenie.

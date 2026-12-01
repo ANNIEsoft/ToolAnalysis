@@ -114,7 +114,9 @@ with these differences:
 
   The tag `ncqe-mc-production-2026-10` reproduces the production ntuples, except for the items below.
 - **Weight maps.** Application also writes all weights a second time, in the map branches `XSecWeights` and
-  `FluxWeights` (production had no dictionary for them). Run 100: 10.3 MB of 21.6 MB (production file: 11.3 MB).
+  `FluxWeights` (production had no dictionary for them): 10.3 of 21.6 MB in run 100 (production file: 11.3 MB).
+  Use the `weight_*` branches. The NCQE and CC analysis code (`xsec_analyzer` preps, NCQE notebooks) reads only
+  those; no known code reads the maps (checked 2026-12-01).
 - **Not reproducible run to run** (any version): `bunchTimes` (clock-seeded); `weight_All0_UBGenie` in ~1 % of events
   (DIS; a few universes, relative 2e-5 to 5e-3; cause unknown); `recoLeastSq*` (floating-point level; rarely a
   different minimum).
