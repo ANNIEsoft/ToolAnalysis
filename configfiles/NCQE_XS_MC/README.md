@@ -125,5 +125,5 @@ with these differences:
   Use the `weight_*` branches. The NCQE and CC analysis code (`xsec_analyzer` preps, NCQE notebooks) reads only
   those; no known code reads the maps (checked 2026-12-01).
 - **Not reproducible run to run** (any version): `bunchTimes` (clock-seeded); `weight_All0_UBGenie` in ~1 % of events
-  (DIS; a few universes, relative 2e-5 to 5e-3; cause unknown); `recoLeastSq*` (floating-point level; rarely a
-  different minimum).
+  (DIS; 1 to 100 universes, relative 2e-5 to 6e-3; cause unknown); `recoLeastSq*` (mostly < 1 mm; ~3 % of fits move
+  by up to 0.4 m, and a few fail in only one run).
