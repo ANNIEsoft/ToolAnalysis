@@ -6,6 +6,7 @@ VertexLeastSquares is a vertex reconstruction tool that relies only on PMT hit t
 
 **VertexLeastSquaresMap** `std::map<double, Position>`
 * Stored in `ANNIEEvent`, the reconstructed vertex (x,y,z) [m] for a cluster. The vertices share the same coordinate system as WCSim.
+* `PhaseIITreeMaker` writes it to the tank cluster tree (`recoLeastSqVtxX/Y/Z`) with `VertexLeastSquares 1`.
 * To access the reconstructed vertices:
 ```
 # grab vertex map

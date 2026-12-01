@@ -59,10 +59,18 @@ Reconstruction algorithms.
 MCTruth_fill (1 or 0)
 Input will determine if Truth information from files given is saved to the
 reco tree.  Will output to tree if 1.
+With GENIE input this includes trueTargetNucleonPDG, trueTargetNucleonEnergy (MeV)
+and trueRemnantNucleusPDG.
 
 Reweight_fill (1 or 0)
 Input will determine if reweights from flux and xsec will be saved to tree.
 Will output to tree if 1.
+Writes one weight_* vector per calculator (empty if the calculator did not run),
+and the same weights again in the maps XSecWeights and FluxWeights.
+
+ExtraXSecWeights name1,name2,...
+Also write these LoadReweightGenieEvent calculators as weight_<name>_UBGenie.
+Default: none.
 
 SimpleReco_fill (1 or 0)
 Input will determine if info from SimpleReconstruction will be saved to reco
@@ -95,6 +103,11 @@ HasBNBtimingMC (1 or 0)
 Input determines whether cluster times (MC) are spill-corrected to produce a BNB-realistic timing structure.
 Must have HasGenie 1 and TankClusterProcessing 1 enabled.
 (as defined in the AssignBunchTimingMC tool).  
+
+VertexLeastSquares (1 or 0)
+Write the VertexLeastSquares vertex to the tank cluster tree: recoLeastSqVtxX/Y/Z (m,
+from the tank centre); with MCTruth_fill also recoLeastSqErX/Y/Z and recoLeastSqTotalEr
+(|fit - true vertex|). Default 0.
 
 ```
 

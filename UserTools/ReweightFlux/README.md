@@ -5,16 +5,18 @@ To be ran following LoadReweightGenieEvent Tool in ToolChain
 
 ## Data
 
-Describe any data formats ReweightFlux creates, destroys, changes, or analyzes. E.G.
-
-**flux_weights** `map<string, vector<double>>`
-* Beam flux weight systematics
-
+**flux_weights** `map<string, vector<double>>` (ANNIEEvent)
+* Beam flux weight systematics: one entry per calculator, keyed `<name>_<type>` (e.g. `horncurrent_FluxUnisim`), one weight per universe.
 
 ## Configuration
 
-Describe any configuration variables for ReweightFlux.
+Full example: `configfiles/NCQE_XS_MC/ReweightFluxConfig`.
 
 ```
-param1 key1:value1|key2:value2|key3:value3
+weight_functions_flux piplus,horncurrent
+horncurrent type:FluxUnisim|CentralValue_hist_file:"beamData/UnisimHists/july24_baseline_flux.root"|...|mode:multisim|number_of_multisims:100
 ```
+
+## Input files
+
+Histogram paths are relative to `$FW_SEARCH_PATH` (`UserTools/ReweightFlux`, set in `Setup.sh`). The 21 files in `beamData/` are not in git; copy them into a fresh clone. A missing file stops the run with `<Calc>: cannot open flux input file <path>`.
