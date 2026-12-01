@@ -1879,6 +1879,11 @@ bool PhaseIITreeMaker::LoadVertexLeastSquares(double cluster_time){
     double tc_y = -0.1446;
     double tc_z = 1.681;
     Position vertex = fVertexMap->at(cluster_time);
+    // VertexLeastSquares stores (-99,-99,-99) when the fit fails: keep the reset value -9999 for such clusters
+    if (vertex.X() == -99 && vertex.Y() == -99 && vertex.Z() == -99) {
+      Log("PhaseIITreeMaker tool: Vertex LS fit failed for this cluster; recoLeastSq* stay -9999", v_debug, verbosity);
+      return false;
+    }
     frecoLeastSqVtxX = (vertex.X() - tc_x);    // shift to align with tank center
     frecoLeastSqVtxY = (vertex.Y() - tc_y);    // [m]
     frecoLeastSqVtxZ = (vertex.Z() - tc_z);

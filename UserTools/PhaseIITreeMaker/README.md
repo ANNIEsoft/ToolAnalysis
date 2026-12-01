@@ -108,7 +108,7 @@ Must have HasGenie 1 and TankClusterProcessing 1 enabled.
 VertexLeastSquares (1 or 0)
 Write the VertexLeastSquares vertex to the tank cluster tree: recoLeastSqVtxX/Y/Z (m,
 from the tank centre); with MCTruth_fill also recoLeastSqErX/Y/Z and recoLeastSqTotalEr
-(|fit - true vertex|). Default 0.
+(|fit - true vertex|). -9999 when the fit failed. Default 0.
 
 ```
 

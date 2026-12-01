@@ -101,6 +101,9 @@ with these differences:
 - **Truth loader.** `CCMCRecoEventLoader` replaces the production `MCRecoEventLoader`, which was the same code before
   the CC tool was split off. It skips target-flagged particles (`GetFlag() != 0`) when filling `truePrimaryPdgs` /
   `trueFSP*`, so target nuclei no longer appear there.
+- **Failed vertex fits** have `recoLeastSqVtx*` = −9999 (and `recoLeastSqEr*` = −9999). In production they were
+  (−99, −98.8554, −100.681) m, the `VertexLeastSquares` failure value shifted by the tank centre. Both fail a
+  "vertex found" cut such as `recoLeastSqVtxX >= −50`.
 - **Reconstruction** uses the tools and input files on Application, which changed after the production. On the same
   input (run 100, 1393 events), truth and weights match the production ntuple as above; tank hits and clusters do not
   (every event with tank hits differs; 887 tank clusters instead of 893; MRD unchanged). Causes:
