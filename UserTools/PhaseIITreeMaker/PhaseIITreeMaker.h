@@ -353,6 +353,7 @@ class PhaseIITreeMaker: public Tool {
   // optional extra xsec weight branches (config key ExtraXSecWeights): calculator name -> weights
   std::vector<std::string> fExtraXSecWeightNames;
   std::map<std::string, std::vector<double>> fExtraXSecWeights;
+  bool fExtraXSecWeightsChecked = false;   // missing ExtraXSecWeights calculators reported (first event)
 
   //Interaction information for event
   double fTrueNeutrinoEnergy;

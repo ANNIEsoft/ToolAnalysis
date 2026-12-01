@@ -70,7 +70,8 @@ and the same weights again in the maps XSecWeights and FluxWeights (duplicates;
 analysis code reads the weight_* branches).
 
 ExtraXSecWeights name1,name2,...
-Also write these LoadReweightGenieEvent calculators as weight_<name>_UBGenie.
+Also write these LoadReweightGenieEvent calculators as weight_<name>_UBGenie
+(comma-separated, no spaces; a name with no calculator is reported and its branch stays empty).
 Default: none.
 
 SimpleReco_fill (1 or 0)

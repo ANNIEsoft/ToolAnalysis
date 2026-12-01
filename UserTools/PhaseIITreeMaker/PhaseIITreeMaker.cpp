@@ -35,10 +35,10 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
   m_variables.Get("Reweight_fill", Reweight_fill);
   std::string extra_xsec_weights = "";
   m_variables.Get("ExtraXSecWeights", extra_xsec_weights);
+  // Comma-separated, no spaces: the config parser keeps only the first word after the key
   std::stringstream extra_in(extra_xsec_weights);
   std::string extra_name;
   while (std::getline(extra_in, extra_name, ',')) {
-    extra_name.erase(std::remove(extra_name.begin(), extra_name.end(), ' '), extra_name.end());
     if (!extra_name.empty()) fExtraXSecWeightNames.push_back(extra_name);
   }
   m_variables.Get("RecoDebug_fill", RecoDebug_fill);
@@ -3071,8 +3071,14 @@ void PhaseIITreeMaker::FillWeightInfo() {
     fnucleoninexsec = fflux_weights["nucleoninexsec_FluxUnisim"];
     fnucleonqexsec = fflux_weights["nucleonqexsec_FluxUnisim"];
     fnucleontotxsec = fflux_weights["nucleontotxsec_FluxUnisim"];
-    // extra calculators requested with ExtraXSecWeights (empty vector if the calculator was not run)
-    for (const auto& name : fExtraXSecWeightNames) fExtraXSecWeights[name] = fxsec_weights[name];
+    // extra calculators requested with ExtraXSecWeights (only the names that got a branch in Initialise). A name with
+    // no calculator (not run, or misspelt) leaves its branch empty, so report it once, on the first event
+    for (auto& extra : fExtraXSecWeights) {
+      auto it = fxsec_weights.find(extra.first);
+      if (it != fxsec_weights.end()) extra.second = it->second;
+      else if (!fExtraXSecWeightsChecked) Log("PhaseIITreeMaker: ExtraXSecWeights: no calculator " + extra.first + " in xsec_weights; weight_" + extra.first + "_UBGenie stays empty", v_error, verbosity);
+    }
+    fExtraXSecWeightsChecked = true;
   }
 }
 
