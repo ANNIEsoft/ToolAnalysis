@@ -525,26 +525,19 @@ void FitRWMWaveform::FitBRF_v1()
     return;
   }
 
-  // 3. one valley per RF cycle
+  // 3. one valley per RF cycle: valleys less than sameCycleGap after the first valley of a
+  //    group are in the same cycle; keep the deepest of each group (first one if equal)
   std::vector<int> cycleStart;
-  if (merged[1] - merged[0] < sameCycleGap)
-  {
-    if (w[merged[0]] < w[merged[1]]) cycleStart.push_back(merged[0]);
-  }
-  else
-  {
-    cycleStart.push_back(merged[0]);
-  }
-  for (size_t i = 1; i + 1 < merged.size(); i++)
-  {
-    if (merged[i] - merged[i - 1] < sameCycleGap)
-    {
-      if (w[merged[i]] < w[merged[i - 1]] && w[merged[i]] < w[merged[i + 1]]) cycleStart.push_back(merged[i]);
+  size_t g = 0;
+  while (g < merged.size()) {
+    int best = merged[g];
+    size_t j = g + 1;
+    while (j < merged.size() && merged[j] - merged[g] < sameCycleGap) {
+      if (w[merged[j]] < w[best]) best = merged[j];
+      j++;
     }
-    else
-    {
-      cycleStart.push_back(merged[i]);
-    }
+    cycleStart.push_back(best);
+    g = j;
   }
   if (cycleStart.size() < 3)
   {
@@ -582,7 +575,15 @@ void FitRWMWaveform::FitBRF_v1()
   if (oneCycle == 0) return;                         // safety: no full-cycle gap found
 
   int nCycles = std::max(1, (int)std::lround((c2 - c1) / oneCycle));
-  BRFPeriodFit = (c2 - c1) / nCycles * samplePs;
+  double periodSamples = (c2 - c1) / nCycles;
+
+  // sanity check: one RF cycle must be between sameCycleGap and 2*sameCycleGap samples,
+  // the same assumption the valley grouping uses; otherwise no period
+  if (periodSamples < sameCycleGap || periodSamples >= 2 * sameCycleGap) {
+    Log("FitRWMWaveform: FitBRF_v1(): BRF period outside the expected range, not set", v_debug, verbosityFitRWMWaveform);
+    return;
+  }
+  BRFPeriodFit = periodSamples * samplePs;
 
   Log("FitRWMWaveform: FitBRF_v1(): BRFPeriodFit = " + std::to_string(BRFPeriodFit) + " ps", v_debug, verbosityFitRWMWaveform);
 }
