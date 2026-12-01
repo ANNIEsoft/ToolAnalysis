@@ -15,6 +15,9 @@ The data and MC toolchains use the same cluster threshold: `ClusterFinder` `MinH
 file header (`FilePattern LoadWCSimTool`) and looks for it in `FileDir` (`.`), so put the GENIE file in the run
 directory.
 
+`ReweightFlux` needs 21 flux histogram files in `UserTools/ReweightFlux/beamData/`. They are not in git; copy them
+into a fresh clone.
+
 ```
 ./Analyse configfiles/NCQE_XS_MC/ToolChainConfig
 ```
@@ -31,7 +34,7 @@ that case it must also write the `ExtraXSecWeights` line (below), or the NC weig
 - `PMTWaveformSim` uses this toolchain's copy of `PMTWaveformLognormFit.csv`.
 - `CCMCRecoEventLoader` fills the MC truth in the RecoEvent store. It is used here because it handles events without
   a charged lepton: the primary lepton can be the outgoing neutrino.
-- `TimeClustering` sets `DropDeadHitsBeforeClustering 0` explicitly. The tool does not initialise this flag itself.
+- `TimeClustering` sets `DropDeadHitsBeforeClustering 0` explicitly. This is also the tool's default.
 
 ## NCQE-specific output
 
@@ -98,7 +101,20 @@ with these differences:
 - **Truth loader.** `CCMCRecoEventLoader` replaces the production `MCRecoEventLoader`, which was the same code before
   the CC tool was split off. It skips target-flagged particles (`GetFlag() != 0`) when filling `truePrimaryPdgs` /
   `trueFSP*`, so target nuclei no longer appear there.
-- **Other tools** are taken as they are on Application. Comparing an ntuple from this toolchain with the production
-  ntuple on the same input is the test that the output is unchanged.
-- **`bunchTimes`** is not reproducible event by event in any version. `AssignBunchTimingMC` seeds its jitter from the
-  clock.
+- **Reconstruction** uses the tools and input files on Application, which changed after the production. On the same
+  input (run 100, 1393 events), truth and weights match the production ntuple as above; tank hits and clusters do not
+  (every event with tank hits differs; 887 tank clusters instead of 893; MRD unchanged). Causes:
+  - PMT status (#357, #364): channel 358 off, 366 on; new WCSim dead-PMT list.
+  - Barrel PMTs 453/455: y positions swapped back (#387).
+  - `PhaseIIADCHitFinder` `Fixed_2023_Gains` (#391): hit-time threshold relative to the pulse baseline, not the ADC
+    threshold (median Δt −0.4 ns).
+  - `PMTWaveformSim` draws all channels from one `TRandom3`, so a change in which channels fire changes later charges.
+  - Not tested separately: `LoadWCSim` (#372 and later), `TankPMTTimingOffsets.csv` (#375), `LoadGeometry`,
+    `TimeClustering`, `VertexLeastSquares` (#361).
+
+  The tag `ncqe-mc-production-2026-10` reproduces the production ntuples, except for the items below.
+- **Weight maps.** Application also writes all weights a second time, in the map branches `XSecWeights` and
+  `FluxWeights` (production had no dictionary for them). Run 100: 10.3 MB of 21.6 MB (production file: 11.3 MB).
+- **Not reproducible run to run** (any version): `bunchTimes` (clock-seeded); `weight_All0_UBGenie` in ~1 % of events
+  (DIS; a few universes, relative 2e-5 to 5e-3; cause unknown); `recoLeastSq*` (floating-point level; rarely a
+  different minimum).
