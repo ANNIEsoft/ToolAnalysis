@@ -32,10 +32,6 @@ bool CCMCRecoEventLoader::Initialise(std::string configfile, DataModel &data){
   //   CC       (default) non-primary e+-, mu+- and gammas from pi0 decays
   //   AllGamma every gamma, primaries included (NCQE: de-excitation gammas have parent PDG 0)
   m_variables.Get("FollowerSelection", fFollowerSelection);
-  if (fFollowerSelection != "CC" && fFollowerSelection != "AllGamma") {
-    Log("CCMCRecoEventLoader: unknown FollowerSelection \"" + fFollowerSelection + "\" (use CC or AllGamma)", v_error, verbosity);
-    return false;
-  }
   m_variables.Get("xshift", xshift);
   m_variables.Get("yshift", yshift);
   m_variables.Get("zshift", zshift);
@@ -62,6 +58,12 @@ bool CCMCRecoEventLoader::Initialise(std::string configfile, DataModel &data){
   //std::cout <<"PdgCherenkovMap size (CCMCRecoEventLoader): "<<pdgcodetocherenkov.size()<<std::endl;
   // Set particle pdg - Cherenkov threshold map to CStore
   m_data->CStore.Set("PdgCherenkovMap",pdgcodetocherenkov);
+
+  // Checked last, so that Execute and Finalise still find the objects created above
+  if (fFollowerSelection != "CC" && fFollowerSelection != "AllGamma") {
+    Log("CCMCRecoEventLoader: unknown FollowerSelection \"" + fFollowerSelection + "\" (use CC or AllGamma)", v_error, verbosity);
+    return false;
+  }
 
   return true;
 }
