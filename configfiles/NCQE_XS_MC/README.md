@@ -59,6 +59,9 @@ The default, `FollowerSelection CC`, is the CC selection: non-primary e±, μ±,
 The nucleons leaving the nucleus (after final-state interactions) are in `truePrimaryPdgs` with the parallel
 `trueFSP*` arrays. GENIE's final-state counts are in `trueProtons` and `trueNeutrons`.
 
+`DirtMu` is 1 and `weight_DirtUnc` is empty: both come from `CCMCCorrection`, which this toolchain does not run.
+Earlier builds of this branch wrote uninitialised memory to `DirtMu`.
+
 ### GENIE reweighting
 
 `LoadReweightGenieEventConfig` holds the reweighting of the NCQE analysis:

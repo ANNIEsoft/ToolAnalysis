@@ -2925,7 +2925,7 @@ bool PhaseIITreeMaker::FillMCTruthInfo() {
     int TrueRemnantNucleusPDG = -9999;
     double TrueW2, TrueBJx, Truey, Trueq0, Trueq3;
     double TrueNuIntxVtxDisToEdge;
-    double dirt_mu;
+    double dirt_mu = 1.;   // DirtScale is set only by CCMCCorrection; without it keep the neutral weight 1
     vector<double> dirt_unc;
     Position TrueFSLeptonVtx;
     Direction TrueFSLeptonMomentum;
