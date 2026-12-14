@@ -158,7 +158,7 @@ class MCParticle : public Particle {
 		}
 	}
 	
-	// without primary and direct parent IDs (left at 0, as in the default constructor)
+	// old signature: parent IDs left at 0
 	MCParticle(int pdg, double sttE, double stpE, Position sttpos, Position stppos,
 	  double sttt, double stpt, Direction startdir, double len, tracktype tracktypein,
 	  int partid, int parentpdg, int flagid, int triggernum)
@@ -326,6 +326,7 @@ class MCParticle : public Particle {
 			
 			ar & ParticleID;
 			ar & ParentPdg;
+			
 			ar & StartsInFiducialVolume;
 			
 			ar & TrackAngleX;

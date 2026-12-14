@@ -291,7 +291,7 @@ bool LoadWCSimLAPPD::Execute(){
 					digits->Fill(relativedigitst);
 				}
 				std::vector<int> parents; // info about which particle generated the photon for this hit
-				std::vector<int> directparents; // same convention as MCHit: index, -1 dark noise, -2 track not saved
+				std::vector<int> directparents;
 				if(TrackId_to_MCParticleIndex->count(LAPPDEntry->lappdhit_primaryParentID2->at(runningcount))){
 					parents.push_back(TrackId_to_MCParticleIndex->at(LAPPDEntry->lappdhit_primaryParentID2->at(runningcount)));
 				}

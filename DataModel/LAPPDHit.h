@@ -152,7 +152,7 @@ public:
 		}
 		else
 		{
-			cout << "##### No recorded Direct parents #####" << endl;
+			cout << "No recorded direct parents" << endl;
 		}
 
 		cout << "IsDarknoise : " << (IsDarknoise ? "true" : "false") << endl;
