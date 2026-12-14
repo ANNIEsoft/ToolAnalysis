@@ -214,8 +214,6 @@ bool ClusterFinder::Execute(){
       if (thistube->GetDetectorElement()=="Tank"){
         std::vector<MCHit>& ThisPMTHits = apair.second;
         PMT_ishit[detectorkey] = 1;
-        std::vector<double> hits_2ns_res;
-        std::vector<double> hits_2ns_res_charge;
         std::vector<double> datalike_hits;
         std::vector<double> datalike_hits_charge;
         std::vector<MCHit*> window_hits;
@@ -227,14 +225,8 @@ bool ClusterFinder::Execute(){
           }
         }
 	//Combine multiple MC hits to one pulse
-        // Sort the hits themselves, not just their times, so each pulse keeps the charges
-        // and parents of the photons it is built from.
         std::stable_sort(window_hits.begin(), window_hits.end(),
                          [](MCHit* a, MCHit* b) { return a->GetTime() < b->GetTime(); });
-        for (MCHit* h : window_hits) {
-          hits_2ns_res.push_back(h->GetTime());
-          hits_2ns_res_charge.push_back(h->GetCharge());
-        }
         std::vector<std::vector<int>> datalike_parents;
         std::vector<int> temp_parents;
         auto add_parents = [&](int i) {
@@ -246,15 +238,16 @@ bool ClusterFinder::Execute(){
 	double mid_time;
 	if (verbose > 0){
 		std::cout << " " << std::endl;
-		std::cout << hits_2ns_res.size() << " total photon hits(s)" << std::endl;
+		std::cout << window_hits.size() << " total photon hits(s)" << std::endl;
 	}
 	
-	if (hits_2ns_res.size() > 0){
-          for (int i_hit=0; i_hit < (int) hits_2ns_res.size(); i_hit++){
-            double hit1 = hits_2ns_res.at(i_hit);
+	if (window_hits.size() > 0){
+          for (int i_hit=0; i_hit < (int) window_hits.size(); i_hit++){
+            MCHit* h = window_hits.at(i_hit);
+            double hit1 = h->GetTime();
             if (temp_times.size()==0) {
               temp_times.push_back(hit1);
-              temp_charges += hits_2ns_res_charge.at(i_hit);
+              temp_charges += h->GetCharge();
               add_parents(i_hit);
             }
         
@@ -262,7 +255,7 @@ bool ClusterFinder::Execute(){
             bool new_pulse = false;
         	if (fabs(temp_times[0]-hit1)<mc_pulse_width) {
                 new_pulse=false;
-                temp_charges+=hits_2ns_res_charge.at(i_hit);
+                temp_charges+=h->GetCharge();
 		temp_times.push_back(hit1);
                 add_parents(i_hit);
               } else new_pulse=true;
@@ -282,7 +275,7 @@ bool ClusterFinder::Execute(){
               temp_charges = 0;
               temp_parents.clear();
               temp_times.push_back(hit1);
-              temp_charges += hits_2ns_res_charge.at(i_hit);
+              temp_charges += h->GetCharge();
               add_parents(i_hit);
 
             }
