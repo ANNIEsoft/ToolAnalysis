@@ -95,24 +95,36 @@ void BackTracker::SumParticleTankCharge()
     std::vector<MCHit> mcHits = mcHitsIt.second;
     for (uint mcHitIdx = 0; mcHitIdx < mcHits.size(); ++mcHitIdx) {
 
-      // technically a MCHit could have multiple parents, but they don't appear to in practice
-      // skip any cases we come across
-      std::vector<int> parentIdxs = *(mcHits[mcHitIdx].GetParents());
-      if (parentIdxs.size() != 1) continue;
+      // skip hits made by more than one distinct particle
+      int parentIdx = SingleParent(mcHits.at(mcHitIdx));
+      if (parentIdx < 0) continue;
       
       int particleId = -5;
       for (auto it : *fMCParticleIndexMap) {
-	if (it.second == parentIdxs[0]) particleId = it.first;
+	if (it.second == parentIdx) particleId = it.first;
       }
       if (particleId == -5) continue;
 	
-      double depositedCharge = mcHits[mcHitIdx].GetCharge();      
+      double depositedCharge = mcHits.at(mcHitIdx).GetCharge();      
       if (!fParticleToTankTotalCharge.count(particleId)) 
 	fParticleToTankTotalCharge.emplace(particleId, depositedCharge);
       else 
 	fParticleToTankTotalCharge.at(particleId) += depositedCharge;
     }    
   }
+}
+
+//------------------------------------------------------------------------------
+// An MCHit lists one parent per photon. Returns the parent shared by all of its
+// photons, or -1 if there is none or the photons come from different particles.
+int BackTracker::SingleParent(const MCHit &mchit) const
+{
+  const std::vector<int> &parents = *(mchit.GetParents());
+  if (parents.empty()) return -1;
+  for (int parent : parents) {
+    if (parent != parents.front()) return -1;
+  }
+  return parents.front();
 }
 
 //------------------------------------------------------------------------------
@@ -124,17 +136,16 @@ void BackTracker::MatchMCParticle(std::vector<MCHit> const &mchits, int &prtId, 
   totalCharge = 0;
 
   for (auto mchit : mchits) {    
-    std::vector<int> parentIdxs = *(mchit.GetParents());
-    if (parentIdxs.size() != 1) {
-      logmessage = "BackTracker::MatchMCParticle: this MCHit has ";
-      logmessage += std::to_string(parentIdxs.size()) + " parents!";
+    int parentIdx = SingleParent(mchit);
+    if (parentIdx < 0) {
+      logmessage = "BackTracker::MatchMCParticle: this MCHit does not have a single parent!";
       Log(logmessage, v_debug, verbosity);
       continue;
     }
     
     int particleId = -5;
     for (auto it : *fMCParticleIndexMap) {
-      if (it.second == parentIdxs[0]) particleId = it.first;
+      if (it.second == parentIdx) particleId = it.first;
     }
     if (particleId == -5) continue;
     
