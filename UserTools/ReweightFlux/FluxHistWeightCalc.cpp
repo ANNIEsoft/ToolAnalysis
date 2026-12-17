@@ -58,6 +58,9 @@ namespace evwgh {
 
     TFile fcv(Form("%s",cvfile.c_str()));
     TFile frw(Form("%s",rwfile.c_str()));
+    // A missing file gives a "zombie" TFile whose Get() returns null and segfaults below: stop with a clear message instead
+    if (fcv.IsZombie()) { std::cerr << "FluxHistWeightCalc: cannot open flux input file " << cvfile << std::endl; exit(1); }
+    if (frw.IsZombie()) { std::cerr << "FluxHistWeightCalc: cannot open flux input file " << rwfile << std::endl; exit(1); }
     for (int iptyp=0;iptyp<4;iptyp++) {
       for (int intyp=0;intyp<4;intyp++) {
 	for (int ibin=0;ibin<200;ibin++) {

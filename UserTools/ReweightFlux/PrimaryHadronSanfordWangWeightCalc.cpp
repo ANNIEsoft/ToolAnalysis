@@ -93,6 +93,8 @@ namespace evwgh {
     std::string fw_path = std::getenv("FW_SEARCH_PATH");
     std::string ExternalDataInput = fw_path + "/" + dataInput;
     file = new TFile(Form("%s",ExternalDataInput.c_str()));
+    // A missing file gives a "zombie" TFile whose Get() returns null and segfaults below: stop with a clear message instead
+    if (file->IsZombie()) { std::cerr << "PrimaryHadronSanfordWangWeightCalc: cannot open flux input file " << ExternalDataInput << std::endl; exit(1); }
     //  Second: Define what we want to gather from that file which is two fold
     std::vector< std::string > pname; // these are what we will extract from the file
     pname.resize(2); // there are two items

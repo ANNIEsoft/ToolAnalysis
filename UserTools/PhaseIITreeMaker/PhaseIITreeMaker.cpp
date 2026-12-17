@@ -16,6 +16,7 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
   hasNuis = false;
   hasBNBtimingMC = false;
   MCWaveform = false;
+  VertexLeastSq = false;
   ApplyDeadMask = false;
 
   m_variables.Get("verbose", verbosity);
@@ -24,6 +25,7 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
   m_variables.Get("ApplyDeadMask",ApplyDeadMask);
   m_variables.Get("IntGen",intGen);
   m_variables.Get("HasBNBtimingMC",hasBNBtimingMC);
+  m_variables.Get("VertexLeastSquares",VertexLeastSq);   // write the VertexLeastSquares tool output (cluster tree)
   m_variables.Get("TankHitInfo_fill", TankHitInfo_fill);
   m_variables.Get("MRDHitInfo_fill", MRDHitInfo_fill);
   m_variables.Get("fillCleanEventsOnly", fillCleanEventsOnly);
@@ -31,6 +33,14 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
   m_variables.Get("MRDReco_fill", MRDReco_fill);
   m_variables.Get("TankReco_fill", TankReco_fill);
   m_variables.Get("Reweight_fill", Reweight_fill);
+  std::string extra_xsec_weights = "";
+  m_variables.Get("ExtraXSecWeights", extra_xsec_weights);
+  // Comma-separated, no spaces: the config parser keeps only the first word after the key
+  std::stringstream extra_in(extra_xsec_weights);
+  std::string extra_name;
+  while (std::getline(extra_in, extra_name, ',')) {
+    if (!extra_name.empty()) fExtraXSecWeightNames.push_back(extra_name);
+  }
   m_variables.Get("RecoDebug_fill", RecoDebug_fill);
   m_variables.Get("SimpleReco_fill", SimpleReco_fill);
   m_variables.Get("RingCounting_fill", RingCounting_fill);
@@ -189,6 +199,18 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
     // MC BNB spill structure timing - AssignBunchTimingMC tool
     if(hasBNBtimingMC){
       fPhaseIITankClusterTree->Branch("bunchTimes",&fbunchTimes,"bunchTimes/D");
+    }
+    // Neutron Vertexer - VertexLeastSquares tool
+    if(VertexLeastSq) {
+      fPhaseIITankClusterTree->Branch("recoLeastSqVtxX",&frecoLeastSqVtxX,"recoLeastSqVtxX/D");
+      fPhaseIITankClusterTree->Branch("recoLeastSqVtxY",&frecoLeastSqVtxY,"recoLeastSqVtxY/D");
+      fPhaseIITankClusterTree->Branch("recoLeastSqVtxZ",&frecoLeastSqVtxZ,"recoLeastSqVtxZ/D");
+      if (MCTruth_fill){
+        fPhaseIITankClusterTree->Branch("recoLeastSqErX",&frecoLeastSqErX,"recoLeastSqErX/D");
+        fPhaseIITankClusterTree->Branch("recoLeastSqErY",&frecoLeastSqErY,"recoLeastSqErY/D");
+        fPhaseIITankClusterTree->Branch("recoLeastSqErZ",&frecoLeastSqErZ,"recoLeastSqErZ/D");
+        fPhaseIITankClusterTree->Branch("recoLeastSqTotalEr",&frecoLeastSqTotalEr,"recoLeastSqTotalEr/D");
+      }
     }
   } 
 
@@ -519,7 +541,7 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
       fPhaseIITrigTree->Branch("trueFSPZ",&fTrueFSPZ);
       fPhaseIITrigTree->Branch("trueFollowerE",&fTrueFollowerE);
       fPhaseIITrigTree->Branch("trueFollowerStartT",&fTrueFollowerStartT);
-      fPhaseIITrigTree->Branch("trueFollowerStopT",&fTrueFollowerStartT);
+      fPhaseIITrigTree->Branch("trueFollowerStopT",&fTrueFollowerStopT);
       fPhaseIITrigTree->Branch("trueFollowerX",&fTrueFollowerX);
       fPhaseIITrigTree->Branch("trueFollowerY",&fTrueFollowerY);
       fPhaseIITrigTree->Branch("trueFollowerZ",&fTrueFollowerZ);
@@ -580,6 +602,9 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
         fPhaseIITrigTree->Branch("trueDIS",&fTrueDIS,"trueDIS/I");
         fPhaseIITrigTree->Branch("trueCOH",&fTrueCOH,"trueCOH/I");
         fPhaseIITrigTree->Branch("trueMEC",&fTrueMEC,"trueMEC/I");
+        fPhaseIITrigTree->Branch("trueTargetNucleonPDG",    &fTrueTargetNucleonPDG,    "trueTargetNucleonPDG/I");
+        fPhaseIITrigTree->Branch("trueTargetNucleonEnergy", &fTrueTargetNucleonEnergy, "trueTargetNucleonEnergy/D");
+        fPhaseIITrigTree->Branch("trueRemnantNucleusPDG",   &fTrueRemnantNucleusPDG,   "trueRemnantNucleusPDG/I");
       } else if(hasNuis){
         fPhaseIITrigTree->Branch("trueQ2QE",&fTrueQ2QE,"trueQ2QE/D");
         fPhaseIITrigTree->Branch("trueNeutCode",&fTrueNeutCode,"trueNeutCode/I");
@@ -638,6 +663,16 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
       fPhaseIITrigTree->Branch("weight_nucleoninexsec_FluxUnisim",&fnucleoninexsec);
       fPhaseIITrigTree->Branch("weight_nucleonqexsec_FluxUnisim",&fnucleonqexsec);
       fPhaseIITrigTree->Branch("weight_nucleontotxsec_FluxUnisim",&fnucleontotxsec);
+      // Optional extra xsec weight branches, one per calculator listed in ExtraXSecWeights.
+      // fExtraXSecWeights is a std::map: its elements never move, so the addresses given to ROOT stay valid.
+      for (const auto& name : fExtraXSecWeightNames) {
+        std::string branchname = "weight_" + name + "_UBGenie";
+        if (fPhaseIITrigTree->GetBranch(branchname.c_str())) {
+          Log("PhaseIITreeMaker: " + branchname + " is already written; ignoring it in ExtraXSecWeights", v_warning, verbosity);
+          continue;
+        }
+        fPhaseIITrigTree->Branch(branchname.c_str(), &fExtraXSecWeights[name]);
+      }
     } 
 
     //MuonFitter reco track length, vtx, energy; juju
@@ -967,6 +1002,12 @@ bool PhaseIITreeMaker::Execute(){
         if(!good_class){
           if(verbosity>3) Log("PhaseIITreeMaker Tool: No cluster classifiers.  Continuing tree",v_debug,verbosity);
         }
+
+        bool good_reco = this->LoadVertexLeastSquares(it_cluster_pair->first);
+        if(!good_reco){
+          if(verbosity>v_debug) Log("PhaseIITreeMaker Tool: VertexLeastSquares Reco (Data). Continuing tree",v_debug,verbosity);
+        }
+
       } else {
         if (MCWaveform){
           std::vector<Hit> cluster_hits = it_cluster_pair->second;
@@ -980,6 +1021,17 @@ bool PhaseIITreeMaker::Execute(){
           if(!good_class){
             if(verbosity>3) Log("PhaseIITreeMaker Tool: No cluster classifiers.  Continuing tree",v_debug,verbosity);
           }
+
+          bool good_reco = this->LoadVertexLeastSquares(it_cluster_pair->first);
+          if(!good_reco){
+            if(verbosity>v_debug) Log("PhaseIITreeMaker Tool: No VertexLeastSquares Reco (MCWaveform). Continuing tree",v_debug,verbosity);
+          }
+
+          bool good_bunch = this->LoadBNBtimingMC(it_cluster_pair->first);
+          if(!good_bunch){
+            if(verbosity>v_debug) Log("PhaseIITreeMaker Tool: No BNB timing (MCWaveform). Continuing tree",v_debug,verbosity);
+          }
+
         } else {
         std::vector<MCHit> cluster_hits = it_cluster_pair_mc->second;
         fClusterTime = it_cluster_pair_mc->first;
@@ -995,6 +1047,10 @@ bool PhaseIITreeMaker::Execute(){
         bool good_bunch = this->LoadBNBtimingMC(it_cluster_pair_mc->first);
         if(!good_bunch){
           if(verbosity>v_debug) Log("PhaseIITreeMaker Tool: No BNB timing (MC). Continuing tree",v_debug,verbosity);
+        }
+        bool good_reco = this->LoadVertexLeastSquares(it_cluster_pair_mc->first);
+        if(!good_reco){
+          if(verbosity>v_debug) Log("PhaseIITreeMaker Tool: No VertexLeastSquares Reco (MC). Continuing tree",v_debug,verbosity);
         }
         }
       }
@@ -1381,6 +1437,18 @@ void PhaseIITreeMaker::ResetVariables() {
       fbunchTimes = -9999;
   }
 
+  if(VertexLeastSq){
+      frecoLeastSqVtxX = -9999;
+      frecoLeastSqVtxY = -9999;
+      frecoLeastSqVtxZ = -9999;
+      if(MCTruth_fill){ 
+        frecoLeastSqErX = -9999;
+        frecoLeastSqErY = -9999;
+        frecoLeastSqErZ = -9999;
+        frecoLeastSqTotalEr = -9999;
+      }
+  }
+
   if(TankClusterProcessing){
     fClusterMaxPE = -9999;
     fClusterChargePointX = -9999;
@@ -1451,6 +1519,9 @@ void PhaseIITreeMaker::ResetVariables() {
     fTrueNuIntxVtx_Y = -9999;
     fTrueNuIntxVtx_Z = -9999;
     fTrueNuIntxVtx_T = -9999;
+    fTrueTargetNucleonPDG    = -9999;
+    fTrueTargetNucleonEnergy = -9999.;
+    fTrueRemnantNucleusPDG   = -9999;
     fTrueFSLVtx_X = -9999;
     fTrueFSLVtx_Y = -9999;
     fTrueFSLVtx_Z = -9999;
@@ -1542,6 +1613,7 @@ void PhaseIITreeMaker::ResetVariables() {
     fnucleoninexsec.clear();
     fnucleonqexsec.clear();
     fnucleontotxsec.clear();
+    for (auto& extra : fExtraXSecWeights) extra.second.clear();
   }
 
   if (RecoDebug_fill){ 
@@ -1793,6 +1865,64 @@ bool PhaseIITreeMaker::LoadTankClusterClassifiers(double cluster_time){
     fClusterChargeBalance = ClusterChargeBalances.at(cluster_time);
   }
   return good_classifiers;
+}
+
+bool PhaseIITreeMaker::LoadVertexLeastSquares(double cluster_time){
+  Log("PhaseITreeMaker tool: Getting reconstructed vertex position for cluster (VertexLeastSquares tool)", v_debug, verbosity);
+  bool goodVertexMap = m_data->Stores.at("ANNIEEvent")->Get("VertexLeastSquaresMap", fVertexMap);
+  if (!goodVertexMap) {
+    logmessage = "PhaseIITreeMaker: no VertexLeastSquaresMap in the ANNIEEvent!";
+    Log(logmessage, v_debug, verbosity);
+  } else { 
+    Log("PhaseITreeMaker tool: Setting VertexLeastSquares reco variables", v_debug, verbosity);
+    double tc_x = 0.0;       // [m]
+    double tc_y = -0.1446;
+    double tc_z = 1.681;
+    Position vertex = fVertexMap->at(cluster_time);
+    // VertexLeastSquares stores (-99,-99,-99) when the fit fails: keep the reset value -9999 for such clusters
+    if (vertex.X() == -99 && vertex.Y() == -99 && vertex.Z() == -99) {
+      Log("PhaseIITreeMaker tool: Vertex LS fit failed for this cluster; recoLeastSq* stay -9999", v_debug, verbosity);
+      return false;
+    }
+    frecoLeastSqVtxX = (vertex.X() - tc_x);    // shift to align with tank center
+    frecoLeastSqVtxY = (vertex.Y() - tc_y);    // [m]
+    frecoLeastSqVtxZ = (vertex.Z() - tc_z);
+    Log("PhaseIITreeMaker tool: Vertex LS reco: X = " + std::to_string(frecoLeastSqVtxX) + 
+    ", Y = " + std::to_string(frecoLeastSqVtxY) + 
+    ", Z = " + std::to_string(frecoLeastSqVtxZ), v_debug, verbosity);
+    if(MCTruth_fill && (hasGenie || hasNuis)){    // errors based on neut int vtx
+      // GENIE / NUISSANCE info is loaded in AFTER the cluster information... for now load it first so we have access
+      std::string storeName = hasGenie ? "GenieInfo" : "NuisanceInfo";
+      Log("PhaseITreeMaker tool: (Vertex LS) grabbing " + storeName + " vtx info...", v_debug, verbosity);
+      double tmpVtxX = -9999;
+      double tmpVtxY = -9999;
+      double tmpVtxZ = -9999;
+      bool got_tmp_vtxX = m_data->Stores[storeName]->Get("NuIntxVtx_X", tmpVtxX);
+      bool got_tmp_vtxY = m_data->Stores[storeName]->Get("NuIntxVtx_Y", tmpVtxY);
+      bool got_tmp_vtxZ = m_data->Stores[storeName]->Get("NuIntxVtx_Z", tmpVtxZ);
+      if (got_tmp_vtxX && got_tmp_vtxY && got_tmp_vtxZ) {
+        Log("PhaseIITreeMaker tool: (Vertex LS) " + storeName + " NuIntxVtx: "
+            "VtxX = " + std::to_string((tmpVtxX/100 - tc_x)) +
+            ", VtxY = " + std::to_string(tmpVtxY/100 - tc_y) +
+            ", VtxZ = " + std::to_string(tmpVtxZ/100 - tc_z),
+            v_debug, verbosity);
+        frecoLeastSqErX = std::abs((tmpVtxX/100 - tc_x) - frecoLeastSqVtxX);
+        frecoLeastSqErY = std::abs((tmpVtxY/100 - tc_y) - frecoLeastSqVtxY);
+        frecoLeastSqErZ = std::abs((tmpVtxZ/100 - tc_z) - frecoLeastSqVtxZ);
+        frecoLeastSqTotalEr = std::sqrt(std::pow(frecoLeastSqErX, 2) +
+                                        std::pow(frecoLeastSqErY, 2) +
+                                        std::pow(frecoLeastSqErZ, 2));
+        Log("PhaseIITreeMaker tool: Vertex LS errors calculated: dX = " + std::to_string(frecoLeastSqErX) + 
+        ", dY = " + std::to_string(frecoLeastSqErY) + 
+        ", dZ = " + std::to_string(frecoLeastSqErZ) + ", dr = " + std::to_string(frecoLeastSqTotalEr), v_debug, verbosity);
+      } else {
+        Log("PhaseITreeMaker tool: (Vertex LS) " + storeName +
+            " vtx info NOT FOUND! NO ERRORS ASSIGNED", v_debug, verbosity);
+      }
+    }
+
+  }
+  return goodVertexMap;
 }
 
 bool PhaseIITreeMaker::LoadBNBtimingMC(double cluster_time){
@@ -2790,9 +2920,12 @@ bool PhaseIITreeMaker::FillMCTruthInfo() {
     int fsNeutrons, fsProtons, fsPi0, fsPiPlus, fsPiPlusCher, fsPiMinus, fsPiMinusCher;
     int fsKPlus, fsKPlusCher, fsKMinus, fsKMinusCher, TrueNuPDG, TrueFSLeptonPdg;
     int TrueTarget;
+    int TrueTargetNucleonPDG = -9999;
+    double TrueTargetNucleonEnergy = -9999.;
+    int TrueRemnantNucleusPDG = -9999;
     double TrueW2, TrueBJx, Truey, Trueq0, Trueq3;
     double TrueNuIntxVtxDisToEdge;
-    double dirt_mu;
+    double dirt_mu = 1.;   // DirtScale is set only by CCMCCorrection; without it keep the neutral weight 1
     vector<double> dirt_unc;
     Position TrueFSLeptonVtx;
     Direction TrueFSLeptonMomentum;
@@ -2832,6 +2965,9 @@ bool PhaseIITreeMaker::FillMCTruthInfo() {
     bool get_bjx = m_data->Stores["GenieInfo"]->Get("EventBjx",TrueBJx);
     bool get_y = m_data->Stores["GenieInfo"]->Get("Eventy",Truey);
     bool get_targetZ = m_data->Stores["GenieInfo"]->Get("TargetZ",TrueTarget);
+    bool get_targetnucleonpdg    = m_data->Stores["GenieInfo"]->Get("TargetNucleonPDG",    TrueTargetNucleonPDG);
+    bool get_targetnucleonenergy = m_data->Stores["GenieInfo"]->Get("TargetNucleonEnergy", TrueTargetNucleonEnergy);
+    bool get_remnantnucleuspdg   = m_data->Stores["GenieInfo"]->Get("RemnantNucleusPDG",   TrueRemnantNucleusPDG);
     bool get_q0 = m_data->Stores["GenieInfo"]->Get("Eventq0",Trueq0);
     bool get_q3 = m_data->Stores["GenieInfo"]->Get("Eventq3",Trueq3);
     bool get_nu_pdg = m_data->Stores["GenieInfo"]->Get("NeutrinoPDG",TrueNuPDG);
@@ -2866,6 +3002,9 @@ bool PhaseIITreeMaker::FillMCTruthInfo() {
       fTrueBJx = TrueBJx;
       fTruey = Truey;
       fTrueTarget = TrueTarget;
+      fTrueTargetNucleonPDG    = TrueTargetNucleonPDG;
+      fTrueTargetNucleonEnergy = TrueTargetNucleonEnergy;
+      fTrueRemnantNucleusPDG   = TrueRemnantNucleusPDG;
       fTrueq0 = Trueq0;
       fTrueq3 = Trueq3;
       fTrueCC = (TrueCC)? 1 : 0;
@@ -2932,6 +3071,14 @@ void PhaseIITreeMaker::FillWeightInfo() {
     fnucleoninexsec = fflux_weights["nucleoninexsec_FluxUnisim"];
     fnucleonqexsec = fflux_weights["nucleonqexsec_FluxUnisim"];
     fnucleontotxsec = fflux_weights["nucleontotxsec_FluxUnisim"];
+    // extra calculators requested with ExtraXSecWeights (only the names that got a branch in Initialise). A name with
+    // no calculator (not run, or misspelt) leaves its branch empty, so report it once, on the first event
+    for (auto& extra : fExtraXSecWeights) {
+      auto it = fxsec_weights.find(extra.first);
+      if (it != fxsec_weights.end()) extra.second = it->second;
+      else if (!fExtraXSecWeightsChecked) Log("PhaseIITreeMaker: ExtraXSecWeights: no calculator " + extra.first + " in xsec_weights; weight_" + extra.first + "_UBGenie stays empty", v_error, verbosity);
+    }
+    fExtraXSecWeightsChecked = true;
   }
 }
 

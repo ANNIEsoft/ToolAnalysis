@@ -109,6 +109,10 @@ namespace evwgh {
     TFile fcv(Form("%s",cvfile.c_str()));
     TFile frwpos(Form("%s", rwfilepos.c_str()));
     TFile frwneg(Form("%s", rwfileneg.c_str()));
+    // A missing file gives a "zombie" TFile whose Get() returns null and segfaults below: stop with a clear message instead
+    if (fcv.IsZombie()) { std::cerr << "FluxUnisimWeightCalc: cannot open flux input file " << cvfile << std::endl; exit(1); }
+    if (frwpos.IsZombie()) { std::cerr << "FluxUnisimWeightCalc: cannot open flux input file " << rwfilepos << std::endl; exit(1); }
+    if (frwneg.IsZombie()) { std::cerr << "FluxUnisimWeightCalc: cannot open flux input file " << rwfileneg << std::endl; exit(1); }
 
     // > Iterate through all the files and extract 
     //       the relevant histograms, bin by bin

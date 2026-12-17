@@ -64,6 +64,8 @@ bool TimeClustering::Initialise(std::string configfile, DataModel &data){
 	// https://github.com/ANNIEsoft/ToolAnalysis/pull/247
 	TimeShiftChannels = "";
 	shifted_channels = {std::make_pair(0,51),std::make_pair(82,107),std::make_pair(142,167),std::make_pair(194,219),std::make_pair(250,275),std::make_pair(306,332)};
+	//Dead hits are kept unless DropDeadHitsBeforeClustering is set (the flag had no default before)
+	drop_dead_hits_before_clustering = false;
 
 	m_variables.Get("verbosity",verbosity);
 	m_variables.Get("IsData",isData);

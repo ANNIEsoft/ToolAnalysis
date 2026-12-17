@@ -45,4 +45,6 @@ LaunchTApplication 0            # launch TApplication for on-the-fly plots?
 IsData 1                        # Data/MC
 OutputROOTFile TimeClustering_MRDTest28_cluster30ns         # Output ROOT file for time clustering histograms
 MapChankey_WCSimID ./configfiles/MrdPaddleEfficiency/MRD_Chankey_WCSimID.dat  # map from Channelkey to WCSim IDs for data files
+DropDeadHitsBeforeClustering 0  # 1: drop hits on channels in DeadListFile before clustering (default 0)
+DeadListFile <file>             # used only with DropDeadHitsBeforeClustering 1
 ```

@@ -82,6 +82,9 @@ The information is loaded from the GENIE file and saved into the "GenieInfo" Boo
 * **NumFSKPlusCher** `int`: Number of final state K^+ that pass Cherenkov threshold
 * **NumFSKMinus** `int`: Number of final state K^-
 * **NumFSKMinusCher** `int`: Number of final state K^- that pass Cherenkov threshold
+* **TargetNucleonPDG** `int`: Struck nucleon PDG (2212, 2112, GENIE di-nucleon code for MEC; 0 if none)
+* **TargetNucleonEnergy** `double`: Struck nucleon energy in MeV (0 if none)
+* **RemnantNucleusPDG** `int`: Remnant nucleus PDG (-1 if GENIE defines none)
 * **GenieInfo** `GenieInfo`: GenieInfo object containing most of the listed properties (see DataModel header-file)
 
 ## Configuration file ##

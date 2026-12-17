@@ -69,6 +69,7 @@ class GenieInfo {
 	
 	// remnant nucleus:
 	std::string remnantnucleusname="";               // "n/a" if not defined
+	int remnantnucleuspdg=-1;                        // PDG code; -1 if not defined
 	double remnantnucleusenergy=0.;                  // GeV. -1 if not defined
 	
 	// final state lepton:
@@ -165,6 +166,7 @@ class GenieInfo {
 			ar & x;
 			ar & y;
 			ar & W2;
+			ar & remnantnucleuspdg;   // appended last so the existing serialization order is unchanged
 		}
 	}
 	

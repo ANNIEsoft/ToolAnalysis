@@ -1,0 +1,24 @@
+verbose 0
+OutputFile tree.root
+TankClusterProcessing 1
+MRDClusterProcessing 1
+TriggerProcessing 1
+TankHitInfo_fill 1
+MRDHitInfo_fill 1
+MRDReco_fill 1
+SiPMPulseInfo_fill 0
+fillCleanEventsOnly 0
+MCTruth_fill 1
+Reco_fill 1
+TankReco_fill 0
+RecoDebug_fill 0
+muonTruthRecoDiff_fill 0
+IsData 0
+ApplyDeadMask 1
+IntGen 1
+Reweight_fill 1
+PMTWaveformSim 1
+HasBNBtimingMC 1
+VertexLeastSquares 1
+# NC single-dial GENIE variations, written as weight_<name>_UBGenie (see LoadReweightGenieEventConfig)
+ExtraXSecWeights NormNCMEC,MaNCEL,EtaNCEL,MaCCQE,CoulombCCQE

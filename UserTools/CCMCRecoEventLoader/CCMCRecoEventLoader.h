@@ -25,6 +25,7 @@ class CCMCRecoEventLoader: public Tool {
   bool fGetNRings;
   int fParticleID;
   bool fFollowerCheck; 
+  std::string fFollowerSelection;  ///< "CC" (default) or "AllGamma"; see Initialise
   double xshift;
   double yshift;
   double zshift;
@@ -75,6 +76,8 @@ class CCMCRecoEventLoader: public Tool {
   /// muons, electrons, or gammas
 
   void FindFollowersFromMC();
+  /// \brief IsFollower: true if a particle passes the configured FollowerSelection
+  bool IsFollower(int pdg, int parentpdg) const;
 
   /// \brief GetCherenkovThresholdE
   /// Get Cherenkov threshold energy for a given particle PDG number code

@@ -443,6 +443,9 @@ bool LoadGenieEvent::Execute(){
 	geniestore->Set("EventBjx",eventbj_x);
 	geniestore->Set("Eventy",eventelastic_y);
 	geniestore->Set("TargetZ",TrueTargetZ);
+	geniestore->Set("TargetNucleonPDG",    thegenieinfo.targetnucleonpdg);
+	geniestore->Set("TargetNucleonEnergy", thegenieinfo.targetnucleonenergy);
+	geniestore->Set("RemnantNucleusPDG",   thegenieinfo.remnantnucleuspdg);
 	geniestore->Set("Eventq0",eventq0);
 	geniestore->Set("Eventq3",eventq3);
 	geniestore->Set("pdg_vector", pdgs);
@@ -609,9 +612,11 @@ void LoadGenieEvent::GetGenieEntryInfo(genie::EventRecord* gevtRec, genie::Inter
 	// remnant nucleus:
 	int remnucpos = gevtRec->RemnantNucleusPosition(); 
 	/*TString*/ thegenieinfo.remnantnucleusname="n/a";
+	/*Int_t*/ thegenieinfo.remnantnucleuspdg=-1;
 	/*Double_t*/ thegenieinfo.remnantnucleusenergy=-1.;
 	if(remnucpos>-1){
 		thegenieinfo.remnantnucleusname = gevtRec->Particle(remnucpos)->Name();
+		thegenieinfo.remnantnucleuspdg = gevtRec->Particle(remnucpos)->Pdg();
 		thegenieinfo.remnantnucleusenergy = gevtRec->Particle(remnucpos)->Energy()*1000.; //GeV->MeV
 	}
 	

@@ -86,6 +86,9 @@ The information is loaded from the GENIE file and saved into the "GenieInfo" Boo
 * **NumFSKPlusCher** `int`: Number of final state K^+ that pass Cherenkov threshold
 * **NumFSKMinus** `int`: Number of final state K^-
 * **NumFSKMinusCher** `int`: Number of final state K^- that pass Cherenkov threshold
+* **TargetNucleonPDG** `int`: Struck nucleon PDG (2212, 2112, GENIE di-nucleon code for MEC; 0 if none)
+* **TargetNucleonEnergy** `double`: Struck nucleon energy in MeV (0 if none)
+* **RemnantNucleusPDG** `int`: Remnant nucleus PDG (-1 if GENIE defines none)
 * **GenieInfo** `GenieInfo`: GenieInfo object containing most of the listed properties (see DataModel header-file)
 * **xsec_weights** `map<string, vector<double>>`: Cross section weight systematics
 
@@ -108,8 +111,16 @@ FileEvents 1000                ## number of events in the WCSim file
                                ## 500 for Marcus files
                                ## 1000 for James files
 ```
-For reweighting:
+For reweighting (full example: `configfiles/NCQE_XS_MC/LoadReweightGenieEventConfig`):
 ```
-param1 key1:value1|key2:value2|key3:value3
+genie_central_values MaCCQE:4.9778|RPA_CCQE:0.151
+weight_functions_xsec All0,MaNCEL
+All0 type:UBGenie|random_seed:100|parameter_list:["MaCCQE","MaNCEL"]|parameter_sigma:[3.467735,1]|mode:multisim|number_of_multisims:100
+MaNCEL type:UBGenie|random_seed:7|parameter_list:["MaNCEL"]|parameter_sigma:[1]|mode:pm1sigma|number_of_multisims:2
 ```
+* `weight_functions_xsec`: calculators to run; each is configured on its own line.
+* `mode`: `multisim` (sigma times a Gaussian throw), `pm1sigma` (+1, -1), `minmax` (`parameter_max`, `parameter_min`),
+  `central_value`. Except in `minmax`, knobs are shifted by `genie_central_values`.
+* Weights go to `xsec_weights[<name>]`, one per universe. `PhaseIITreeMaker` writes a fixed list of names; others
+  need its `ExtraXSecWeights`.
 

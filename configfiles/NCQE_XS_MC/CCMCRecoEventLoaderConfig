@@ -1,0 +1,12 @@
+# CCMCRecoEventLoader config file (NCQE MC)
+
+verbosity 0
+GetPionKaonInfo 1
+GetNRings 1
+ParticleID 22
+FollowerCheck 1
+# AllGamma: every gamma is a follower, primaries included (primary de-excitation gammas have trueFollowerParentPDG == 0)
+FollowerSelection AllGamma
+xshift 0.0
+yshift 14.46469
+zshift -168.1
