@@ -2055,6 +2055,71 @@ bool ANNIEEventTreeMaker::LoadTankClusterClassifiers(double cluster_time)
 
 void ANNIEEventTreeMaker::LoadMRDCluster()
 {
+  // Fill FMV hits once per trigger before reading the MRD clusters.
+  std::map<unsigned long, vector<Hit>> *TDCData = nullptr;
+  std::map<unsigned long, vector<MCHit>> *TDCData_MC = nullptr;
+
+  int TrigHasVetoHit = 0;
+  bool has_tdc = false;
+  if (isData)
+    has_tdc = m_data->Stores["ANNIEEvent"]->Get("TDCData", TDCData) && TDCData; // a std::map<ChannelKey,vector<TDCHit>>
+  else
+    has_tdc = m_data->Stores["ANNIEEvent"]->Get("TDCData", TDCData_MC) && TDCData_MC;
+  if (!has_tdc)
+  {
+    std::cout << "No TDCData store in ANNIEEvent." << std::endl;
+  }
+
+  if (has_tdc && (isData ? !TDCData->empty() : !TDCData_MC->empty()))
+  {
+    Log("ANNIEEventTreeMaker tool: Looping over FACC/MRD hits... looking for Veto activity", v_debug, ANNIEEventTreeMakerVerbosity);
+    if (isData)
+    {
+      for (auto &&anmrdpmt : (*TDCData))
+      {
+        unsigned long chankey = anmrdpmt.first;
+        std::vector<Hit> mrdhits = anmrdpmt.second;
+        Detector *thedetector = geom->ChannelToDetector(chankey);
+        if (thedetector && thedetector->GetDetectorElement() == "Veto" && !anmrdpmt.second.empty())
+        {
+          unsigned long detkey = thedetector->GetDetectorID();
+          TrigHasVetoHit = 1; // this is a veto hit, not an MRD hit.
+          for (int j = 0; j < (int)mrdhits.size(); j++)
+          {
+            fFMVHitT.push_back(mrdhits.at(j).GetTime());
+            fFMVHitDetID.push_back(detkey);
+            fFMVHitChankey.push_back(chankey);
+            fFMVHitChankeyMC.push_back(chankey);
+          }
+        }
+      }
+    }
+    else
+    {
+      for (auto &&anmrdpmt : (*TDCData_MC))
+      {
+        unsigned long chankey = anmrdpmt.first;
+        Detector *thedetector = geom->ChannelToDetector(chankey);
+        if (thedetector && thedetector->GetDetectorElement() == "Veto" && !anmrdpmt.second.empty())
+        {
+          unsigned long detkey = thedetector->GetDetectorID();
+          TrigHasVetoHit = 1; // this is a veto hit, not an MRD hit.
+          int wcsimid = channelkey_to_faccpmtid.at(chankey) - 1;
+          unsigned long chankey_data = wcsimid;
+          std::vector<MCHit> mrdhits = anmrdpmt.second;
+          for (int j = 0; j < (int)mrdhits.size(); j++)
+          {
+            fFMVHitT.push_back(mrdhits.at(j).GetTime());
+            fFMVHitDetID.push_back(detkey);
+            fFMVHitChankey.push_back(chankey_data);
+            fFMVHitChankeyMC.push_back(chankey);
+          }
+        }
+      }
+    }
+  }
+
+  fVetoHit = TrigHasVetoHit;
   std::vector<double> mrddigittimesthisevent;
   std::vector<double> mrddigitchargesthisevent;
   ;
@@ -2081,75 +2146,10 @@ void ANNIEEventTreeMaker::LoadMRDCluster()
     m_data->CStore.Get("MrdDigitPmts", mrddigitpmtsthisevent);
   }
 
-  std::map<unsigned long, vector<Hit>> *TDCData = nullptr;
-  std::map<unsigned long, vector<MCHit>> *TDCData_MC = nullptr;
-
-  int TrigHasVetoHit = 0;
-  bool has_tdc = false;
-  if (isData)
-    has_tdc = m_data->Stores["ANNIEEvent"]->Get("TDCData", TDCData); // a std::map<ChannelKey,vector<TDCHit>>
-  else
-    has_tdc = m_data->Stores["ANNIEEvent"]->Get("TDCData", TDCData_MC);
-  if (!has_tdc)
-  {
-    std::cout << "No TDCData store in ANNIEEvent." << std::endl;
-  }
-
   int cluster_num = 0;
   for (int i = 0; i < (int)MrdTimeClusters.size(); i++)
   {
-    int tdcdata_size = (isData) ? TDCData->size() : TDCData_MC->size();
     int fMRDClusterHits = 0;
-    if (has_tdc && tdcdata_size > 0)
-    {
-      Log("ANNIEEventTreeMaker tool: Looping over FACC/MRD hits... looking for Veto activity", v_debug, ANNIEEventTreeMakerVerbosity);
-      if (isData)
-      {
-        for (auto &&anmrdpmt : (*TDCData))
-        {
-          unsigned long chankey = anmrdpmt.first;
-          std::vector<Hit> mrdhits = anmrdpmt.second;
-          Detector *thedetector = geom->ChannelToDetector(chankey);
-          unsigned long detkey = thedetector->GetDetectorID();
-          if (thedetector->GetDetectorElement() == "Veto")
-          {
-            TrigHasVetoHit = 1; // this is a veto hit, not an MRD hit.
-            for (int j = 0; j < (int)mrdhits.size(); j++)
-            {
-              fFMVHitT.push_back(mrdhits.at(j).GetTime());
-              fFMVHitDetID.push_back(detkey);
-              fFMVHitChankey.push_back(chankey);
-              fFMVHitChankeyMC.push_back(chankey);
-            }
-          }
-        }
-      }
-      else
-      {
-        for (auto &&anmrdpmt : (*TDCData_MC))
-        {
-          unsigned long chankey = anmrdpmt.first;
-          Detector *thedetector = geom->ChannelToDetector(chankey);
-          unsigned long detkey = thedetector->GetDetectorID();
-          if (thedetector->GetDetectorElement() == "Veto")
-          {
-            TrigHasVetoHit = 1; // this is a veto hit, not an MRD hit.
-            int wcsimid = channelkey_to_faccpmtid.at(chankey) - 1;
-            unsigned long chankey_data = wcsimid;
-            std::vector<MCHit> mrdhits = anmrdpmt.second;
-            for (int j = 0; j < (int)mrdhits.size(); j++)
-            {
-              fFMVHitT.push_back(mrdhits.at(j).GetTime());
-              fFMVHitDetID.push_back(detkey);
-              fFMVHitChankey.push_back(chankey_data);
-              fFMVHitChankeyMC.push_back(chankey);
-            }
-          }
-        }
-      }
-    }
-
-    fVetoHit = TrigHasVetoHit;
     std::vector<int> ThisClusterIndices = MrdTimeClusters.at(i);
     for (int j = 0; j < (int)ThisClusterIndices.size(); j++)
     {
