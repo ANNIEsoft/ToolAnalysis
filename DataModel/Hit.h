@@ -87,7 +87,8 @@ class MCHit : public Hit {
 	
 	protected:
 	std::vector<int> Parents;
-	std::vector<int> DirectParents; // MCParticle index per photon; -1 dark noise, -2 track not saved
+	std::vector<int> DirectParents; // MCParticle index of each photon's direct parent, or -1 dark noise, -2 track not saved,
+	                                // -3 not stored (sample generated before WCSim PR #23). -1 is not kPrimary here: see MCParticle::ParentIndexCode
 	bool IsDarknoise;
 	
 	template<class Archive> void serialize(Archive & ar, const unsigned int version){

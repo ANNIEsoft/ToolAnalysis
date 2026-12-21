@@ -5,9 +5,6 @@
 #include <limits>
 #include <vector>
 #include <sstream>
-#include <map>
-
-class MCParticle;
 
 double FindPulseMax(std::vector<double> *theWav, double &themax, int &maxbin, double &themin, int &minbin);
 std::string GetStdoutFromCommand(std::string command);
@@ -46,18 +43,6 @@ template<typename ElementType> void ComputeMeanAndVariance(
   var = m2 / (num_samples - 1);
   return;
 }
-
-// MC truth ancestry. A particle is given by its index in the MCParticles vector; parents are
-// followed through MCParticle::GetDirectParentID() and LoadWCSim's TrackId_to_MCParticleIndex.
-// MCParentIndex: index of the direct parent; -1 for a primary, -2 if WCSim did not save the parent.
-int MCParentIndex(int index, std::vector<MCParticle>& particles, const std::map<int,int>& trackid_to_index);
-// MCLineage: the particle and its ancestors, nearest first. status: 1 reached a primary,
-// 0 stopped at a parent WCSim did not save, -1 the parent chain loops.
-std::vector<int> MCLineage(int index, std::vector<MCParticle>& particles, const std::map<int,int>& trackid_to_index, int& status);
-// MCNeutronAncestor: index of the nearest neutron in MCLineage (the particle itself included), -1 if none.
-int MCNeutronAncestor(int index, std::vector<MCParticle>& particles, const std::map<int,int>& trackid_to_index);
-// MCNeutronAncestorClass: 1 primary neutron, 2/3/4 neutron made by a proton/neutron/other particle, -5 no neutron.
-int MCNeutronAncestorClass(int index, std::vector<MCParticle>& particles, const std::map<int,int>& trackid_to_index);
 
 // helper function: to_string with a precision
 // particularly useful for printing doubles and floats in the Log function

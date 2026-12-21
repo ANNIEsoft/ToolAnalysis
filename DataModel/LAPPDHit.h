@@ -181,7 +181,7 @@ public:
 
 protected:
 	std::vector<int> Parents;
-	std::vector<int> DirectParents;
+	std::vector<int> DirectParents; // as MCHit: MCParticle index per photon, -1 dark noise, -2 track not saved; empty for samples generated before WCSim PR #23
 	bool IsDarknoise;
 };
 

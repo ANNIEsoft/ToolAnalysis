@@ -1125,10 +1125,9 @@ void LoadWCSim::LoadMCParticles(WCSimRootTrigger* firstTrig)
 							  length, startStopType,
 							  nextTrack->GetId(),
 							  nextTrack->GetParenttype(),
-							  nextTrack->GetPrimaryParentID(),
-							  nextTrack->GetDirectParentID(),
 							  nextTrack->GetFlag(),
-							  trigIdx);
+							  trigIdx,
+							  nextTrack->GetDirectParentID());
 							
 		  // Save the neutrino own particle in the store
 		  m_data->Stores["ANNIEEvent"]->Set("NeutrinoParticle", neutrino);
@@ -1163,10 +1162,9 @@ void LoadWCSim::LoadMCParticles(WCSimRootTrigger* firstTrig)
 								length, startStopType,
 								nextTrack->GetId(),
 								nextTrack->GetParenttype(),
-								nextTrack->GetPrimaryParentID(),
-								nextTrack->GetDirectParentID(),
 								nextTrack->GetFlag(),
-								trigIdx);
+								trigIdx,
+								nextTrack->GetDirectParentID());
 
 		// Exit point is not currently in constructor call so set it separately
 		// Older WCSim files do not recor this info. This breaks backward compatibility
@@ -1204,6 +1202,15 @@ void LoadWCSim::LoadMCParticles(WCSimRootTrigger* firstTrig)
       logmessage = "LoadWCSim::LoadMCParticles: Loaded " + std::to_string(MCParticles->size()) + " MCParticles";
       Log(logmessage, v_debug, verbosity);
     } // end loop over events
+
+    // parent track ID -> MCParticle index; samples generated before WCSim PR #23 store no parent IDs (-1)
+    for (MCParticle& aparticle : *MCParticles) {
+      int parentID = aparticle.GetDirectParentID();
+      if (parentID == 0) aparticle.SetParentIndex(MCParticle::kPrimary);
+      else if (parentID < 0) aparticle.SetParentIndex(MCParticle::kParentUnknown);
+      else if (trackid_to_mcparticleindex->count(parentID)) aparticle.SetParentIndex(trackid_to_mcparticleindex->at(parentID));
+      else aparticle.SetParentIndex(MCParticle::kParentNotSaved);
+    }
   }// endif MCTriggerNum == 0
   else {
     // if MCTrigger > 0 we need to update all the particle times
@@ -1547,8 +1554,9 @@ std::tuple<std::vector<int>, std::vector<int>, bool> LoadWCSim::GetHitParentIdxs
     if (trackid_to_mcparticleindex->count(parentID))
       parentIdxs.push_back(trackid_to_mcparticleindex->at(parentID));
   }
-  for (int directParentID : directParentIDs) {
-    if (directParentID == -1) directParentIdxs.push_back(-1);
+  for (size_t i = 0; i < directParentIDs.size(); ++i) {
+    int directParentID = directParentIDs[i];
+    if (directParentID == -1) directParentIdxs.push_back(parentIDs[i] == -1 ? -1 : -3);  // -3: sample generated before WCSim PR #23
     else if (trackid_to_mcparticleindex->count(directParentID))
       directParentIdxs.push_back(trackid_to_mcparticleindex->at(directParentID));
     else directParentIdxs.push_back(-2);

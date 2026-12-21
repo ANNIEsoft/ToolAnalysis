@@ -6,6 +6,8 @@
 #include <utility>
 #include <string>
 #include <iostream>
+#include <vector>
+#include <set>
 
 #include<SerialisableObject.h>
 #include "Position.h"
@@ -136,14 +138,38 @@ class MCParticle : public Particle {
 	
 	public:
 	
+	// Parent of this particle, set by LoadWCSim (see UserTools/LoadWCSim/README.md):
+	//   DirectParentID: WCSim track ID of the direct parent (0 for a primary, as in Geant4)
+	//   ParentIndex: index of the direct parent in the MCParticles vector, or one of these codes.
+	// On MCHit/MCLAPPDHit::DirectParents, -1 means a dark-noise photon instead; -2 and -3 mean the same there.
+	enum ParentIndexCode {
+		kPrimary        = -1, // primary particle (DirectParentID 0): it has no parent
+		kParentNotSaved = -2, // WCSim did not save the parent track
+		kParentUnknown  = -3  // no parent information: sample generated before WCSim PR #23, or not set
+	};
+	// How GetAncestors ended
+	enum class LineageStatus {
+		Loop           = -1, // the parents form a loop (corrupt input)
+		Stopped        =  0, // reached a parent that is not saved or unknown: incomplete
+		ReachedPrimary =  1  // reached a primary: complete
+	};
+	// Where the neutron found by GetNeutronAncestry came from
+	enum class NeutronAncestry {
+		NoNeutron   = -5, // neither the particle nor an ancestor is a neutron
+		Primary     =  1, // the neutron is a primary (from the source or the neutrino interaction)
+		FromProton  =  2, // made by a proton
+		FromNeutron =  3, // made by another neutron
+		FromOther   =  4  // made by another particle, or its parent is not saved or unknown
+	};
+	
 	MCParticle() : Particle(0, 0., 0., Position(), Position(), 0., 0., Direction(), 0.,
-				tracktype::UNCONTAINED), ParticleID(0), ParentPdg(0), PrimaryParentID(0), DirectParentID(0), StartsInFiducialVolume(false), TrackAngleX(0), TrackAngleY(0), TrackAngleFromBeam(0), EntersTank(false), TankEntryPoint(Position()), ExitsTank(false), TankExitPoint(Position()), TrackLengthInTank(0), EntersMrd(false), MrdEntryPoint(Position()), ExitsMrd(false), MrdExitPoint(Position()), PenetratesMrd(false), TrackLengthInMrd(0), MrdPenetration(0), MrdLayersPenetrated(0), MrdEnergyLoss(0), Flag(0), MCTriggerNum(0) {serialise=true;}
+				tracktype::UNCONTAINED), ParticleID(0), ParentPdg(0), DirectParentID(-1), ParentIndex(kParentUnknown), StartsInFiducialVolume(false), TrackAngleX(0), TrackAngleY(0), TrackAngleFromBeam(0), EntersTank(false), TankEntryPoint(Position()), ExitsTank(false), TankExitPoint(Position()), TrackLengthInTank(0), EntersMrd(false), MrdEntryPoint(Position()), ExitsMrd(false), MrdExitPoint(Position()), PenetratesMrd(false), TrackLengthInMrd(0), MrdPenetration(0), MrdLayersPenetrated(0), MrdEnergyLoss(0), Flag(0), MCTriggerNum(0) {serialise=true;}
 	
 	MCParticle(int pdg, double sttE, double stpE, Position sttpos, Position stppos, 
 	  double sttt, double stpt, Direction startdir, double len, tracktype tracktypein,
-	  int partid, int parentpdg, int primaryparentid, int directparentid, int flagid, int triggernum)
+	  int partid, int parentpdg, int flagid, int triggernum, int directparentid=-1)
 	: Particle(pdg, sttE, stpE, sttpos, stppos, sttt, stpt, startdir, len, tracktypein), 
-	  ParticleID(partid), ParentPdg(parentpdg), PrimaryParentID(primaryparentid), DirectParentID(directparentid), StartsInFiducialVolume(false), TrackAngleX(0), TrackAngleY(0), TrackAngleFromBeam(0), EntersTank(false), TankEntryPoint(Position()), ExitsTank(false), TankExitPoint(Position()), TrackLengthInTank(0), EntersMrd(false), MrdEntryPoint(Position()), ExitsMrd(false), MrdExitPoint(Position()), PenetratesMrd(false), TrackLengthInMrd(0), MrdPenetration(0), MrdLayersPenetrated(0), MrdEnergyLoss(0), Flag(flagid), MCTriggerNum(triggernum)
+	  ParticleID(partid), ParentPdg(parentpdg), DirectParentID(directparentid), ParentIndex(kParentUnknown), StartsInFiducialVolume(false), TrackAngleX(0), TrackAngleY(0), TrackAngleFromBeam(0), EntersTank(false), TankEntryPoint(Position()), ExitsTank(false), TankExitPoint(Position()), TrackLengthInTank(0), EntersMrd(false), MrdEntryPoint(Position()), ExitsMrd(false), MrdExitPoint(Position()), PenetratesMrd(false), TrackLengthInMrd(0), MrdPenetration(0), MrdLayersPenetrated(0), MrdEnergyLoss(0), Flag(flagid), MCTriggerNum(triggernum)
 	  {
 		serialise=true;
 		// override Hit tracktype
@@ -158,17 +184,10 @@ class MCParticle : public Particle {
 		}
 	}
 	
-	// old signature: parent IDs left at 0
-	MCParticle(int pdg, double sttE, double stpE, Position sttpos, Position stppos,
-	  double sttt, double stpt, Direction startdir, double len, tracktype tracktypein,
-	  int partid, int parentpdg, int flagid, int triggernum)
-	: MCParticle(pdg, sttE, stpE, sttpos, stppos, sttt, stpt, startdir, len, tracktypein,
-	  partid, parentpdg, 0, 0, flagid, triggernum) {}
-
 	inline int GetParticleID(){return ParticleID;}
 	inline int GetParentPdg(){return ParentPdg;}
-	inline int GetPrimaryParentID(){return PrimaryParentID;}
 	inline int GetDirectParentID(){return DirectParentID;}
+	inline int GetParentIndex() const {return ParentIndex;}
 	inline int GetFlag(){return Flag;}
 	inline int GetMCTriggerNum(){return MCTriggerNum;}
 	
@@ -197,8 +216,47 @@ class MCParticle : public Particle {
 	
 	inline void SetParticleID(int partidin){ParticleID=partidin;}
 	inline void SetParentPdg(int parentpdgin){ParentPdg=parentpdgin;}
-	inline void SetPrimaryParentID(int primaryparentidin){PrimaryParentID=primaryparentidin;}
 	inline void SetDirectParentID(int directparentidin){DirectParentID=directparentidin;}
+	inline void SetParentIndex(int parentindexin){ParentIndex=parentindexin;}
+	
+	// Ancestors in particles (the MCParticles vector holding this particle, as LoadWCSim filled it),
+	// nearest first, not including itself. Follows ParentIndex, so no track IDs are needed.
+	// status: ReachedPrimary, Stopped at a parent that is not saved or unknown, or Loop.
+	std::vector<int> GetAncestors(const std::vector<MCParticle>& particles, LineageStatus& status) const {
+		std::vector<int> ancestors;
+		std::set<int> seen;
+		int index = ParentIndex;
+		while(index >= 0){
+			if(&particles.at(index)==this || !seen.insert(index).second){ status = LineageStatus::Loop; return ancestors; }
+			ancestors.push_back(index);
+			index = particles.at(index).ParentIndex;
+		}
+		status = (index==kPrimary) ? LineageStatus::ReachedPrimary : LineageStatus::Stopped;
+		return ancestors;
+	}
+	
+	// Index of the nearest neutron among the ancestors, -1 if none.
+	int GetNeutronAncestor(const std::vector<MCParticle>& particles) const {
+		LineageStatus status;
+		for(int i : GetAncestors(particles, status)) if(particles.at(i).ParticlePDG==2112) return i;
+		return -1;
+	}
+	
+	// Where the neutron came from: this particle if it is a neutron, else its nearest neutron ancestor.
+	NeutronAncestry GetNeutronAncestry(const std::vector<MCParticle>& particles) const {
+		const MCParticle* neutron = (ParticlePDG==2112) ? this : nullptr;
+		if(neutron==nullptr){
+			int i = GetNeutronAncestor(particles);
+			if(i<0) return NeutronAncestry::NoNeutron;
+			neutron = &particles.at(i);
+		}
+		if(neutron->ParentIndex==kPrimary) return NeutronAncestry::Primary;
+		if(neutron->ParentIndex<0) return NeutronAncestry::FromOther;
+		int parentpdg = particles.at(neutron->ParentIndex).ParticlePDG;
+		if(parentpdg==2212) return NeutronAncestry::FromProton;
+		if(parentpdg==2112) return NeutronAncestry::FromNeutron;
+		return NeutronAncestry::FromOther;
+	}
 	inline void SetFlag(int flagidin){Flag=flagidin;}
 	inline void SetMCTriggerNum(int triggernumin){MCTriggerNum=triggernumin;}
 	
@@ -283,8 +341,8 @@ class MCParticle : public Particle {
 	protected:
 	int ParticleID;
 	int ParentPdg;
-	int PrimaryParentID;
-	int DirectParentID;
+	int DirectParentID; // WCSim track ID of the direct parent: 0 primary, -1 unknown (sample generated before WCSim PR #23, or not given)
+	int ParentIndex;
 	int Flag;
 	int MCTriggerNum; // trigger window in which the particle was created
 	
@@ -352,8 +410,8 @@ class MCParticle : public Particle {
 			ar & Flag;
 
 			if (version > 0) {
-				ar & PrimaryParentID;
 				ar & DirectParentID;
+				ar & ParentIndex;
 			}
 		}
 	}
