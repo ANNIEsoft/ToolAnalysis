@@ -57,12 +57,16 @@ class MCHit : public Hit {
 	friend class boost::serialization::access;
 	
 	public:
-	MCHit() : Hit(), Parents(std::vector<int>{}) {serialise=true;}
-	MCHit(int tubeid, double thetime, double thecharge, std::vector<int> theparents) : Hit(tubeid, thetime, thecharge), Parents(theparents) {serialise=true;}
+	MCHit() : Hit(), Parents(std::vector<int>{}), DirectParents(std::vector<int>{}), IsDarknoise(false) {serialise=true;}
+	MCHit(int tubeid, double thetime, double thecharge, std::vector<int> theparents, std::vector<int> thedirectparents = std::vector<int>{}) : Hit(tubeid, thetime, thecharge), Parents(theparents), DirectParents(thedirectparents), IsDarknoise(false) {serialise=true;}
 	virtual ~MCHit(){};
 	
 	const std::vector<int>* GetParents() const { return &Parents; }
 	void SetParents(std::vector<int> parentsin){ Parents = parentsin; }
+	const std::vector<int>* GetDirectParents() const { return &DirectParents; }
+	void SetDirectParents(std::vector<int> directparentsin){ DirectParents = directparentsin; }
+	bool GetIsDarknoise() const { return IsDarknoise; }
+	void SetIsDarknoise(bool isdarknoise){ IsDarknoise = isdarknoise; }
 	
 	bool Print(){
 	  std::cout<<"TubeId : "<<TubeId<<endl;
@@ -83,16 +87,25 @@ class MCHit : public Hit {
 	
 	protected:
 	std::vector<int> Parents;
+	std::vector<int> DirectParents; // MCParticle index of each photon's direct parent, or -1 dark noise, -2 track not saved,
+	                                // -3 not stored (sample generated before WCSim PR #23). -1 is not kPrimary here: see MCParticle::ParentIndexCode
+	bool IsDarknoise;
 	
 	template<class Archive> void serialize(Archive & ar, const unsigned int version){
 		if(serialise){
 			ar & TubeId;
 			ar & Time;
 			ar & Charge;
-			// do not serialize parents; the indices by themselves are not meaningful
+			if(version > 0){
+				ar & Parents;
+				ar & DirectParents;
+				ar & IsDarknoise;
+			}
 		}
 	}
 };
+
+BOOST_CLASS_VERSION(MCHit, 1)
 
 /*
 class RecoHit : public Hit {

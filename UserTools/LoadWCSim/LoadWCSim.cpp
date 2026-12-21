@@ -1156,7 +1156,8 @@ void LoadWCSim::LoadMCParticles(WCSimRootTrigger* firstTrig)
 							  nextTrack->GetId(),
 							  nextTrack->GetParenttype(),
 							  nextTrack->GetFlag(),
-							  trigIdx);
+							  trigIdx,
+							  nextTrack->GetDirectParentID());
 							
 		  // Save the neutrino own particle in the store
 		  m_data->Stores["ANNIEEvent"]->Set("NeutrinoParticle", neutrino);
@@ -1178,6 +1179,7 @@ void LoadWCSim::LoadMCParticles(WCSimRootTrigger* firstTrig)
 		logmessage = "LoadWCSim::LoadMCParticles: Loaded particle with PDG: " + std::to_string(nextTrack->GetIpnu());
 		logmessage += ", stop time: " + std::to_string(stopTime);
 		logmessage += ", end process: " + nextTrack->GetEndProcess();
+		logmessage += ", DirectParentID: " + std::to_string(nextTrack->GetDirectParentID());
 		Log(logmessage, v_debug, verbosity);
 
 		// Record neutron primary/secondary
@@ -1191,7 +1193,8 @@ void LoadWCSim::LoadMCParticles(WCSimRootTrigger* firstTrig)
 								nextTrack->GetId(),
 								nextTrack->GetParenttype(),
 								nextTrack->GetFlag(),
-								trigIdx);
+								trigIdx,
+								nextTrack->GetDirectParentID());
 
 		// Exit point is not currently in constructor call so set it separately
 		// Older WCSim files do not recor this info. This breaks backward compatibility
@@ -1209,6 +1212,7 @@ void LoadWCSim::LoadMCParticles(WCSimRootTrigger* firstTrig)
 		// Some print outs for "interesting" particles
 		if (abs(nextTrack->GetIpnu()) == 13 || abs(nextTrack->GetIpnu()) == 211 || nextTrack->GetIpnu() == 111){
 		  logmessage = "LoadWCSim::LoadMCParticles: Found " + std::to_string(nextTrack->GetIpnu());
+		  logmessage += ", with DirectParentID: " + std::to_string(nextTrack->GetDirectParentID());
 		  logmessage += " with flag: " + std::to_string(nextTrack->GetFlag());
 		  logmessage += ", parent type " + std::to_string(nextTrack->GetParenttype());
 		  logmessage += ", Id " + std::to_string(nextTrack->GetId());
@@ -1228,6 +1232,15 @@ void LoadWCSim::LoadMCParticles(WCSimRootTrigger* firstTrig)
       logmessage = "LoadWCSim::LoadMCParticles: Loaded " + std::to_string(MCParticles->size()) + " MCParticles";
       Log(logmessage, v_debug, verbosity);
     } // end loop over events
+
+    // parent track ID -> MCParticle index; samples generated before WCSim PR #23 store no parent IDs (-1)
+    for (MCParticle& aparticle : *MCParticles) {
+      int parentID = aparticle.GetDirectParentID();
+      if (parentID == 0) aparticle.SetParentIndex(MCParticle::kPrimary);
+      else if (parentID < 0) aparticle.SetParentIndex(MCParticle::kParentUnknown);
+      else if (trackid_to_mcparticleindex->count(parentID)) aparticle.SetParentIndex(trackid_to_mcparticleindex->at(parentID));
+      else aparticle.SetParentIndex(MCParticle::kParentNotSaved);
+    }
   }// endif MCTriggerNum == 0
   else {
     // if MCTrigger > 0 we need to update all the particle times
@@ -1411,7 +1424,13 @@ bool LoadWCSim::LoadHits(WCSimRootTrigger* thisTrig, WCSimRootTrigger* firstTrig
     Log(logmessage, v_debug, verbosity);
     
     // Create the hit and put it in the correct map
-    MCHit nextHit(key, digiTime, digiQ, GetHitParentIdxs(digiHit, firstTrig));
+    std::vector<int> primaryParents;
+    std::vector<int> directParents;
+    bool hitIsDarknoise = false;
+    std::tie(primaryParents, directParents, hitIsDarknoise) = GetHitParentIdxs(digiHit, firstTrig);
+
+    MCHit nextHit(key, digiTime, digiQ, primaryParents, directParents);
+    nextHit.SetIsDarknoise(hitIsDarknoise);
 
     if (system == "Tank") {
       if (MCHits->count(key) == 0) MCHits->emplace(key, std::vector<MCHit>{nextHit});
@@ -1485,7 +1504,7 @@ void LoadWCSim::MakeParticleToPmtMap(WCSimRootTrigger* thistrig,
       auto* thehittimeobject = (WCSimRootCherenkovHitTime*)(firstTrig->GetCherenkovHitTimes()->At(thephotonsid));
 
       // get the parent ID from the CherenkovHitTime
-      Int_t parentID = (thehittimeobject) ? thehittimeobject->GetParentID() : -1;
+      Int_t parentID = (thehittimeobject) ? thehittimeobject->GetPrimaryParentID() : -1;
 
       // We'll want a map of particle ID to channel keys, so convert WCSim TubeID to channelkey
       int chankey = tubeid_to_channelkey.at(tubeID);
@@ -1513,13 +1532,18 @@ void LoadWCSim::MakeParticleToPmtMap(WCSimRootTrigger* thistrig,
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Get the ID of the primary MCParticle(s) that produced this digi. hit
-std::vector<int> LoadWCSim::GetHitParentIDs(WCSimRootCherenkovDigiHit* digiHit, WCSimRootTrigger* firstTrig)
+// Get the track IDs of the primary and direct parents of each photon in this digi. hit
+std::tuple<std::vector<int>, std::vector<int>, bool> LoadWCSim::GetHitParentIDs(WCSimRootCherenkovDigiHit* digiHit, WCSimRootTrigger* firstTrig)
 {
   std::vector<int> parentIDs; // a hit could technically have more than one contrbuting particle
+  std::vector<int> directParentIDs;
 	
   // loop over the photons in this digit
   std::vector<int> photonIdxs = digiHit->GetPhotonIds();
+
+  // the hit is dark noise only if every photon has primary parent ID -1
+  bool isDarknoise = !photonIdxs.empty();
+
   for (int photonIdx : photonIdxs) {
     // Special offset for older WCSim
     if (WCSimVersion < 2) {
@@ -1533,28 +1557,42 @@ std::vector<int> LoadWCSim::GetHitParentIDs(WCSimRootCherenkovDigiHit* digiHit, 
     if (theHitTimeObject == nullptr) {
       logmessage = "LoadWCSim::GetHitParentIDs: HitTime object is NULL!!";
       Log(logmessage, v_error, verbosity);
+      isDarknoise = false;
     }
-    else 
-      parentIDs.push_back(theHitTimeObject->GetParentID());
-  
-  }// end loop over photons  
-  return parentIDs;
+    else {
+      int primaryParentID = theHitTimeObject->GetPrimaryParentID();
+      parentIDs.push_back(primaryParentID);
+      directParentIDs.push_back(theHitTimeObject->GetDirectParentID());
+      if (primaryParentID != -1) isDarknoise = false;
+    }
+  }// end loop over photons
+  return std::make_tuple(parentIDs, directParentIDs, isDarknoise);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Get the index within the the MCParticle vector of the primaries that produced this digi. hit
-std::vector<int> LoadWCSim::GetHitParentIdxs(WCSimRootCherenkovDigiHit* digiHit, WCSimRootTrigger* firstTrig)
+// Get the index within the MCParticle vector of the primary and direct parents of this digi. hit
+std::tuple<std::vector<int>, std::vector<int>, bool> LoadWCSim::GetHitParentIdxs(WCSimRootCherenkovDigiHit* digiHit, WCSimRootTrigger* firstTrig)
 {
-  std::vector<int> parentIDs = GetHitParentIDs(digiHit, firstTrig);
+  std::vector<int> parentIDs, directParentIDs;
+  bool isDarknoise = false;
+  std::tie(parentIDs, directParentIDs, isDarknoise) = GetHitParentIDs(digiHit, firstTrig);
   std::vector<int> parentIdxs;
+  std::vector<int> directParentIdxs;
 
   // Check if the parent was recorded, and if so then translate ID to index
   for (int parentID : parentIDs) {
     if (trackid_to_mcparticleindex->count(parentID))
       parentIdxs.push_back(trackid_to_mcparticleindex->at(parentID));
   }
+  for (size_t i = 0; i < directParentIDs.size(); ++i) {
+    int directParentID = directParentIDs[i];
+    if (directParentID == -1) directParentIdxs.push_back(parentIDs[i] == -1 ? -1 : -3);  // -3: sample generated before WCSim PR #23
+    else if (trackid_to_mcparticleindex->count(directParentID))
+      directParentIdxs.push_back(trackid_to_mcparticleindex->at(directParentID));
+    else directParentIdxs.push_back(-2);
+  }
 
-  return parentIdxs;
+  return std::make_tuple(parentIdxs, directParentIdxs, isDarknoise);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
