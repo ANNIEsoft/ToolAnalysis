@@ -214,42 +214,50 @@ bool ClusterFinder::Execute(){
       if (thistube->GetDetectorElement()=="Tank"){
         std::vector<MCHit>& ThisPMTHits = apair.second;
         PMT_ishit[detectorkey] = 1;
-        std::vector<double> hits_2ns_res;
-        std::vector<double> hits_2ns_res_charge;
         std::vector<double> datalike_hits;
         std::vector<double> datalike_hits_charge;
+        std::vector<MCHit*> window_hits;
         for (MCHit &ahit : ThisPMTHits){
           if (ahit.GetTime() < end_of_window_time_cut*AcqTimeWindow) {
             //Make MC more like data --> combine multiple photons if they are within a 10ns range
             //^--- Change by Yue ---^ Set mc_pulse_width to 10 in config file instead of hard-coding :)
-            hits_2ns_res.push_back(ahit.GetTime());
-            hits_2ns_res_charge.push_back(ahit.GetCharge());
+            window_hits.push_back(&ahit);
           }
         }
 	//Combine multiple MC hits to one pulse
-        std::sort(hits_2ns_res.begin(),hits_2ns_res.end());
+        std::stable_sort(window_hits.begin(), window_hits.end(),
+                         [](MCHit* a, MCHit* b) { return a->GetTime() < b->GetTime(); });
+        std::vector<std::vector<int>> datalike_parents;
+        std::vector<int> temp_parents;
+        auto add_parents = [&](int i) {
+          const std::vector<int>* pp = window_hits.at(i)->GetParents();
+          temp_parents.insert(temp_parents.end(), pp->begin(), pp->end());
+        };
 	std::vector<double> temp_times;
 	double temp_charges = 0.0;
 	double mid_time;
 	if (verbose > 0){
 		std::cout << " " << std::endl;
-		std::cout << hits_2ns_res.size() << " total photon hits(s)" << std::endl;
+		std::cout << window_hits.size() << " total photon hits(s)" << std::endl;
 	}
 	
-	if (hits_2ns_res.size() > 0){
-          for (int i_hit=0; i_hit < (int) hits_2ns_res.size(); i_hit++){
-            double hit1 = hits_2ns_res.at(i_hit);
+	if (window_hits.size() > 0){
+          for (int i_hit=0; i_hit < (int) window_hits.size(); i_hit++){
+            MCHit* h = window_hits.at(i_hit);
+            double hit1 = h->GetTime();
             if (temp_times.size()==0) {
               temp_times.push_back(hit1);
-              temp_charges += hits_2ns_res_charge.at(i_hit);
+              temp_charges += h->GetCharge();
+              add_parents(i_hit);
             }
         
 	else {
             bool new_pulse = false;
         	if (fabs(temp_times[0]-hit1)<mc_pulse_width) {
                 new_pulse=false;
-                temp_charges+=hits_2ns_res_charge.at(i_hit);
+                temp_charges+=h->GetCharge();
 		temp_times.push_back(hit1);
+                add_parents(i_hit);
               } else new_pulse=true;
 		  
             if (new_pulse) {
@@ -262,11 +270,14 @@ bool ClusterFinder::Execute(){
 
               datalike_hits.push_back(mid_time);
               datalike_hits_charge.push_back(temp_charges);
+              datalike_parents.push_back(temp_parents);
               temp_times.clear();
               temp_charges = 0;
+              temp_parents.clear();
               temp_times.push_back(hit1);
-              temp_charges += hits_2ns_res_charge.at(i_hit);
-              
+              temp_charges += h->GetCharge();
+              add_parents(i_hit);
+
             }
           }
         }
@@ -279,6 +290,7 @@ bool ClusterFinder::Execute(){
 
         datalike_hits.push_back(mid_time);
         datalike_hits_charge.push_back(temp_charges);
+        datalike_parents.push_back(temp_parents);
 
         if (verbose > 0){
           std::cout << " " << std::endl;
@@ -302,12 +314,12 @@ bool ClusterFinder::Execute(){
           //v_hittimes.push_back(ahit.GetTime()); // fill a vector with all hit times (unsorted)
           v_hittimes.push_back(datalike_hits.at(i_hit));
         }
-        std::vector<int> parents = *(ThisPMTHits.at(0).GetParents());
-        ThisPMTHits.clear();
         std::vector<MCHit> newMCHits;
         for (int i_hit=0; i_hit < (int) datalike_hits.size(); i_hit++){
-          newMCHits.push_back(MCHit(chankey,datalike_hits.at(i_hit),datalike_hits_charge.at(i_hit),parents));
+          newMCHits.push_back(MCHit(chankey,datalike_hits.at(i_hit),datalike_hits_charge.at(i_hit),
+                                    datalike_parents.at(i_hit)));
         }
+        ThisPMTHits.clear();
         MCHits->at(chankey) = newMCHits;
       }
     }

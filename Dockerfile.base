@@ -10,9 +10,20 @@ USER root
 ### GCC ENVIRONMENT ###
 #######################
 
-RUN dnf config-manager --set-enabled extras,powertools \
+# Centos8 is now EOL, move repos to Vault
+RUN sed -i 's/mirrorlist/#mirrorlist/g' /etc/yum.repos.d/CentOS-* \
+    && sed -i 's|#baseurl=http://mirror.centos.org|baseurl=http://vault.centos.org|g' /etc/yum.repos.d/CentOS-* \
+    && rm -rf /var/cache/dnf \
+    && dnf clean all \
+    && dnf makecache
+
+RUN dnf install -y dnf-plugins-core \
+    && dnf config-manager --set-enabled extras,powertools \
     && yum install -y https://dl.fedoraproject.org/pub/epel/epel-release-latest-8.noarch.rpm \
     && yum install -y https://repo.opensciencegrid.org/osg/3.6/osg-3.6-el8-release-latest.rpm \
+    && rm /etc/yum.repos.d/osg-* \
+    && sed -i 's/mirrorlist/#mirrorlist/g' /etc/yum.repos.d/osg.repo \
+    && sed -i 's|#baseurl=|baseurl=|g' /etc/yum.repos.d/osg.repo \
     && yum install -y \
     gcc \
     gcc-c++ \
