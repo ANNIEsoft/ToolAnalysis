@@ -261,9 +261,6 @@ private:
     vector<uint64_t> fLAPPD_TSPPSAfter_1;
     vector<uint64_t> fLAPPD_TSPPSDiff_1;
     vector<int> fLAPPD_TSPPSMissing_1;
-
-    vector<int> fLAPPD_BG_switchBit0;
-    vector<int> fLAPPD_BG_switchBit1;
     
     // LAPPD_RawMeta_fill
     vector<unsigned short> fACDCmetadata;
@@ -566,8 +563,6 @@ private:
     std::map<uint64_t, uint64_t> LAPPDTS_PPSAfter_1;
     std::map<uint64_t, uint64_t> LAPPDTS_PPSDiff_1;
     std::map<uint64_t, int> LAPPDTS_PPSMissing_1;
-
-    std::map<int, vector<int>> SwitchBitBG; 
 
     std::map<unsigned long, vector<vector<LAPPDPulse>>> lappdPulses;
     std::map<unsigned long, vector<LAPPDHit>> lappdHits;

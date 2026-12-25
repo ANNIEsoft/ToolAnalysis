@@ -236,9 +236,6 @@ bool ANNIEEventTreeMaker::Initialise(std::string configfile, DataModel &data)
       fANNIETree->Branch("LAPPD_TSPPSMissing_1", &fLAPPD_TSPPSMissing_1);
     }
 
-    fANNIETree->Branch("LAPPD_BG_switchBit0", &fLAPPD_BG_switchBit0);
-    fANNIETree->Branch("LAPPD_BG_switchBit1", &fLAPPD_BG_switchBit1);
-
     if (LAPPD_RawMeta_fill)
     {
       fANNIETree->Branch("ACDCmetadata", &fACDCmetadata);
@@ -763,8 +760,6 @@ void ANNIEEventTreeMaker::ResetVariables()
   fLAPPD_TSCorrection_1.clear();
   fLAPPD_BGCorrection_1.clear();
   fLAPPD_OSInMinusPS_1.clear();
-  fLAPPD_BG_switchBit0.clear();
-  fLAPPD_BG_switchBit1.clear();
   // LAPPD_PPS_fill
   // Clear Board 0 PPS
   fLAPPD_BGPPSBefore_0.clear();
@@ -1051,7 +1046,6 @@ void ANNIEEventTreeMaker::ResetVariables()
   LAPPDTSCorrection_1.clear();
   LAPPDBGCorrection_1.clear();
   LAPPDOSInMinusPS_1.clear();
-  SwitchBitBG.clear();
 
   // LAPPD_RawMeta_fill 
   fACDCmetadata.clear();
@@ -1432,8 +1426,6 @@ void ANNIEEventTreeMaker::LoadLAPPDInfo()
   m_data->Stores["ANNIEEvent"]->Get("LAPPDTS_PPSDiff_1", LAPPDTS_PPSDiff_1);
   m_data->Stores["ANNIEEvent"]->Get("LAPPDTS_PPSMissing_1", LAPPDTS_PPSMissing_1);
 
-  m_data->Stores["ANNIEEvent"]->Get("SwitchBitBG", SwitchBitBG);
-
   if (LAPPD_RawMeta_fill)
   {
     m_data->Stores["ANNIEEvent"]->Get("ACDCmetadata", fACDCmetadata);
@@ -1525,19 +1517,6 @@ void ANNIEEventTreeMaker::FillLAPPDInfo()
     fLAPPD_TSPPSAfter_1.push_back(LAPPDTS_PPSAfter_1[key]);
     fLAPPD_TSPPSDiff_1.push_back(LAPPDTS_PPSDiff_1[key]);
     fLAPPD_TSPPSMissing_1.push_back(LAPPDTS_PPSMissing_1[key]);
- 
-    // check if SwitchBitBG has the key
-    if (SwitchBitBG.find(psecData.LAPPD_ID) != SwitchBitBG.end())
-    {
-      if (SwitchBitBG[psecData.LAPPD_ID].size() != 2)
-      {
-        cout << "ANNIEEventTreeMaker: SwitchBitBG size is not 2, LAPPD_ID: " << psecData.LAPPD_ID << ", size: " << SwitchBitBG[psecData.LAPPD_ID].size() << endl;
-        continue;
-      }
-      fLAPPD_BG_switchBit0.push_back(SwitchBitBG[psecData.LAPPD_ID][0]);
-      fLAPPD_BG_switchBit1.push_back(SwitchBitBG[psecData.LAPPD_ID][1]);
-      continue;
-    }
   }
 }
 

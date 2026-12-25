@@ -371,6 +371,13 @@ bool LAPPDLoadStore::Execute()
 
         // Event building: no waveforms are built here,
         // they are made later from the processed data (MultiLAPPDMap 1)
+
+        // Raw (MultiLAPPDMap 0) path: build waveforms only when pedestal subtraction is
+        // requested (e.g. ToolChain LAPPDRaw). Event building runs with DoPedSubtraction 0 and does
+        // not use waveforms, so it skips this.
+        if (DoPedSubtract == 1)
+            DoPedestalSubtract();
+
         SaveTimeStamps();
 
         vector<int> ReadedBoards;
